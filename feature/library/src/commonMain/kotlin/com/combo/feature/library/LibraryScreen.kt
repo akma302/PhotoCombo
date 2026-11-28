@@ -63,7 +63,7 @@ fun LibraryScreen(
     onOpenViewer: (String) -> Unit,
     onCreateCombo: (List<String>) -> Unit,
     vm: LibraryViewModel = koinViewModel(),
-    onAddToCatalogs: ((List<String>) -> Unit)? = null,
+    onAddToCatalogs: ((List<String>, onAssigned: () -> Unit) -> Unit)? = null,
 ) {
     val galleryScale by vm.galleryScale.state.collectAsState()
     val photos by vm.photos.collectAsState()
@@ -105,7 +105,7 @@ fun LibraryScreen(
         thumbnail = { photo, modifier -> ThumbImage(thumbnails[photo.id], modifier) },
         message = message?.visuals?.message,
         onDismissMessage = { message?.dismiss() },
-        onAddToCatalogs = onAddToCatalogs?.let { add -> { add(selected) } },
+        onAddToCatalogs = onAddToCatalogs?.let { add -> { add(selected, vm::exitSelectionMode) } },
     )
     if (pendingDeletion.isNotEmpty()) {
         val description = if (pendingDeletion.size == 1) {

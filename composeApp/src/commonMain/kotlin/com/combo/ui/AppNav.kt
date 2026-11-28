@@ -68,7 +68,7 @@ fun AppNav(backDispatcher: BackDispatcher) {
     val backStack = remember { mutableStateListOf<NavKey>(ScreenKey.Library) }
     val current = backStack.lastOrNull()
     val rootOwner = rememberCompositionViewModelStoreOwner()
-    var assignment by remember { mutableStateOf(emptySet<CatalogItemRef>()) }
+    var assignment by remember { mutableStateOf<CatalogAssignment?>(null) }
     val tabs = remember {
         listOf<PcOption<NavKey>>(
             PcOption(ScreenKey.Library, "Photos", PcIcons.Photo),
@@ -104,7 +104,12 @@ fun AppNav(backDispatcher: BackDispatcher) {
                                         LibraryScreen(
                                             onOpenViewer = { backStack.add(ScreenKey.Viewer(it)) },
                                             onCreateCombo = { backStack.add(ScreenKey.Builder(photos = it)) },
-                                            onAddToCatalogs = { ids -> assignment = ids.map { CatalogItemRef.Photo(it) }.toSet() },
+                                            onAddToCatalogs = { ids, clearSelection ->
+                                                assignment = CatalogAssignment(ids.map { CatalogItemRef.Photo(it) }.toSet()) {
+                                                    clearSelection()
+                                                    backStack.switchTab(ScreenKey.Catalogs)
+                                                }
+                                            },
                                         )
                                     }
                                 }
@@ -114,7 +119,7 @@ fun AppNav(backDispatcher: BackDispatcher) {
                                             onOpenBuilder = { backStack.add(ScreenKey.Builder(comboId = it)) },
                                             onCreateCombo = { backStack.add(ScreenKey.Builder()) },
                                             onOpenViewer = { backStack.add(ScreenKey.ComboViewer(it)) },
-                                            onAddToCatalogs = { assignment = setOf(CatalogItemRef.Combo(it)) },
+                                            onAddToCatalogs = { assignment = CatalogAssignment(setOf(CatalogItemRef.Combo(it))) },
                                         )
                                     }
                                 }
@@ -175,14 +180,23 @@ fun AppNav(backDispatcher: BackDispatcher) {
                     }
                 }
             }
-            if (assignment.isNotEmpty()) {
+            assignment?.let { request ->
                 CompositionLocalProvider(LocalViewModelStoreOwner provides rootOwner) {
-                    AssignToCatalogsDialog(assignment, onDismiss = { assignment = emptySet() })
+                    AssignToCatalogsDialog(
+                        request.items,
+                        onDismiss = { assignment = null },
+                        onAssigned = {
+                            assignment = null
+                            request.onAssigned()
+                        },
+                    )
                 }
             }
         }
     }
 }
+
+private data class CatalogAssignment(val items: Set<CatalogItemRef>, val onAssigned: () -> Unit = {})
 
 /**
  * Пер-запись владелец ViewModel: данные перехода передаются в `SavedStateHandle` так же,

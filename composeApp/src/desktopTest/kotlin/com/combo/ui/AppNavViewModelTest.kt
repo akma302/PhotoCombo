@@ -348,14 +348,31 @@ class AppNavViewModelTest : UiTestBase() {
                 pressEsc()
                 onNodeWithText("Photos").performClick()
                 onNodeWithTag(PHOTO_CELL_TAG_PREFIX + "p2").performMouseInput { rightClick() }
+                onNodeWithTag(PHOTO_CELL_TAG_PREFIX + "p1").performClick()
+                onNodeWithText("Selected: 2").assertIsDisplayed()
+                onNodeWithText("Add to catalogs…").performClick()
+                onNodeWithText("Cancel").performClick()
+                onNodeWithText("Selected: 2").assertIsDisplayed()
                 onNodeWithText("Add to catalogs…").performClick()
                 onNodeWithText("Trips").performClick()
                 onNodeWithText("Add links").performClick()
-                waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Add links").fetchSemanticsNodes().isEmpty() }
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("catalog_overview").fetchSemanticsNodes().isNotEmpty() }
+                onNodeWithText("Photos").performClick()
+                onNodeWithTag(LIB_SELECT_TAG).assertIsDisplayed()
+
+                onNodeWithTag(PHOTO_CELL_TAG_PREFIX + "p2").performMouseInput { rightClick() }
+                onNodeWithText("Add to catalogs…").performClick()
+                onNodeWithText("New catalog…").performClick()
+                onNodeWithContentDescription("Name").performTextReplacement("Lake")
+                onNodeWithText("Create catalog").performClick()
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("catalog_card_catalog-4").fetchSemanticsNodes().isNotEmpty() }
+                onNodeWithText("Photos").performClick()
+                onNodeWithTag(LIB_SELECT_TAG).assertIsDisplayed()
             }
             runBlocking {
                 assertEquals(null, comboRepo.get("c1"))
-                assertEquals(setOf(CatalogItemRef.Photo("p2")), catalogs.all().first().single { it.name == "Trips" }.items)
+                assertEquals(photos.map { CatalogItemRef.Photo(it.id) }.toSet(), catalogs.all().first().single { it.name == "Trips" }.items)
+                assertEquals(setOf(CatalogItemRef.Photo("p2")), catalogs.all().first().single { it.name == "Lake" }.items)
                 assertEquals(setOf(CatalogItemRef.Photo("p1")), catalogs.all().first().single { it.name == "Shortlist" }.items)
             }
             runSkikoComposeUiTest(Size(630f, 1050f), density = Density(1.5f, 1.25f)) {
@@ -375,7 +392,7 @@ class AppNavViewModelTest : UiTestBase() {
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("catalog_overview").fetchSemanticsNodes().isNotEmpty() }
             }
             runBlocking {
-                assertEquals(listOf("To sort", "Trips"), catalogs.all().first().map { it.name })
+                assertEquals(listOf("Lake", "To sort", "Trips"), catalogs.all().first().map { it.name })
                 assertTrue(db.photos().get("p1") != null)
             }
         } finally {

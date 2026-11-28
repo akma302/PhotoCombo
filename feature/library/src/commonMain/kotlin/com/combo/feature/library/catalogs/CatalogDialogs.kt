@@ -135,6 +135,7 @@ fun AssignToCatalogsDialog(
     items: Set<CatalogItemRef>,
     onDismiss: () -> Unit,
     vm: CatalogsViewModel = koinViewModel(),
+    onAssigned: () -> Unit = onDismiss,
 ) {
     val library by vm.library.collectAsState()
     val busy by vm.busy.collectAsState()
@@ -148,7 +149,7 @@ fun AssignToCatalogsDialog(
     if (create) {
         CatalogNameDialog(
             "New catalog", "Create catalog", "", busy, message, { create = false; vm.dismissMessage() },
-        ) { vm.create(it, existing, open = false, onDone = onDismiss) }
+        ) { vm.create(it, existing, open = false, onDone = onAssigned) }
         return
     }
     PcDialog(
@@ -159,7 +160,7 @@ fun AssignToCatalogsDialog(
                 PcButton("New catalog", { create = true }, variant = PcButtonVariant.Primary, enabled = existing.isNotEmpty())
             } else {
                 PcButton("New catalog…", { create = true }, variant = PcButtonVariant.Secondary, enabled = existing.isNotEmpty() && !busy)
-                PcButton("Add links", { vm.link(pending, existing, onDismiss) }, variant = PcButtonVariant.Primary, enabled = pending.isNotEmpty(), busy = busy)
+                PcButton("Add links", { vm.link(pending, existing, onAssigned) }, variant = PcButtonVariant.Primary, enabled = pending.isNotEmpty(), busy = busy)
             }
         },
     ) {
