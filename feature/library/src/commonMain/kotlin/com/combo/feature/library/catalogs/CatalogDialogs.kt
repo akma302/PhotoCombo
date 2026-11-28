@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
@@ -35,9 +33,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.combo.domain.Catalog
 import com.combo.domain.CatalogItemRef
+import com.combo.ui.common.GalleryGrid
 import com.combo.ui.common.designsystem.components.PcButton
 import com.combo.ui.common.designsystem.components.PcButtonVariant
 import com.combo.ui.common.designsystem.components.PcCheckbox
@@ -127,17 +127,20 @@ internal fun CatalogPicker(
             if (visible.isEmpty()) {
                 PcText("No ${filter.label.lowercase()} in your library.", color = PcTheme.colors.textSecondary)
             } else {
-                LazyVerticalGrid(
-                    GridCells.Adaptive(110.dp),
-                    Modifier.fillMaxWidth().heightIn(max = 288.dp).testTag("catalog_picker_grid"),
-                    horizontalArrangement = Arrangement.spacedBy(PcTheme.spacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.sm),
-                ) {
-                    itemsIndexed(visible, key = { _, item -> item.ref.stableKey() }) { index, item ->
-                        CatalogPickerTile(
-                            item, index, library, thumbnail, item.ref in pending, item.ref in catalog.items, busy,
-                        ) { picked = if (it) picked + item.ref else picked - item.ref }
-                    }
+                val indexed = remember(visible) { visible.withIndex().toList() }
+                GalleryGrid(
+                    items = indexed,
+                    key = { it.value.ref.stableKey() },
+                    referenceItemWidth = 110.dp,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 288.dp).testTag("catalog_picker_grid"),
+                    horizontalGap = PcTheme.spacing.sm,
+                    previewAspectRatio = { 1.4f },
+                    fillHeight = false,
+                ) { (index, item), geometry ->
+                    CatalogPickerTile(
+                        item, index, library, thumbnail, geometry.previewHeight,
+                        item.ref in pending, item.ref in catalog.items, busy,
+                    ) { picked = if (it) picked + item.ref else picked - item.ref }
                 }
             }
             PcText("${pending.size} selected", Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = PcTheme.colors.textSecondary)
@@ -152,6 +155,7 @@ private fun CatalogPickerTile(
     index: Int,
     library: CatalogLibrary,
     thumbnail: suspend (String) -> ImageBitmap?,
+    height: Dp,
     selected: Boolean,
     linked: Boolean,
     busy: Boolean,
@@ -161,7 +165,7 @@ private fun CatalogPickerTile(
     val shape = PcTheme.shapes.small
     val enabled = !linked && !busy
     Box(
-        Modifier.fillMaxWidth().aspectRatio(1.4f).clip(shape)
+        Modifier.fillMaxWidth().height(height).clip(shape)
             .pcControlSurface(interaction, PcTheme.colors.workspace, enabled = enabled)
             .toggleable(
                 selected || linked, interaction, indication = null, enabled = enabled,

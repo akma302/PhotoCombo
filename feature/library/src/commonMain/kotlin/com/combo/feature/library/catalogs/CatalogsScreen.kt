@@ -13,13 +13,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -48,6 +45,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.combo.domain.Catalog
 import com.combo.domain.CatalogItemRef
+import com.combo.ui.common.GalleryGrid
 import com.combo.ui.common.RegisterBackHandler
 import com.combo.ui.common.SavedComboPreview
 import com.combo.ui.common.designsystem.components.PcActionGroup
@@ -234,42 +232,42 @@ private fun CatalogOverview(
         CatalogEmpty("No catalogs yet", "Create a catalog to organize your photos and combos.")
         return
     }
-    LazyVerticalGrid(
-        GridCells.Adaptive(184.dp),
-        Modifier.fillMaxWidth().testTag("catalog_overview"),
+    GalleryGrid(
+        items = library.catalogs,
+        key = Catalog::id,
+        referenceItemWidth = 184.dp,
+        modifier = Modifier.fillMaxSize().testTag("catalog_overview"),
         contentPadding = PaddingValues(PcTheme.spacing.lg),
-        horizontalArrangement = Arrangement.spacedBy(PcTheme.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.md),
-    ) {
-        items(library.catalogs, key = Catalog::id) { catalog ->
-            val covers = remember(catalog, library.byRef) { library.contents(catalog).take(2) }
-            PcSurface(
-                Modifier.fillMaxWidth().clip(PcTheme.shapes.small)
-                    .clickable(role = Role.Button, onClickLabel = "Open catalog") { onOpen(catalog.id) }
-                    .testTag("catalog_card_${catalog.id}"),
-                shape = PcTheme.shapes.small,
-                borderColor = PcTheme.colors.border,
-                borderWidth = PcTheme.strokes.border,
-            ) {
-                Column {
-                    Row(
-                        Modifier.fillMaxWidth().aspectRatio(1.9f).background(PcTheme.colors.workspace),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (covers.isEmpty()) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                PcIcon(PcIcons.Folder, tint = PcTheme.colors.textSecondary)
-                            }
-                        }
-                        for (item in covers) {
-                            CatalogPreview(item, library, thumbnail, Modifier.weight(1f).fillMaxSize(), cropPhoto = true)
+        horizontalGap = PcTheme.spacing.md,
+        previewAspectRatio = { 1.9f },
+    ) { catalog, geometry ->
+        val covers = remember(catalog, library.byRef) { library.contents(catalog).take(2) }
+        PcSurface(
+            Modifier.fillMaxWidth().clip(PcTheme.shapes.small)
+                .clickable(role = Role.Button, onClickLabel = "Open catalog") { onOpen(catalog.id) }
+                .testTag("catalog_card_${catalog.id}"),
+            shape = PcTheme.shapes.small,
+            borderColor = PcTheme.colors.border,
+            borderWidth = PcTheme.strokes.border,
+        ) {
+            Column {
+                Row(
+                    Modifier.fillMaxWidth().height(geometry.previewHeight).background(PcTheme.colors.workspace),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (covers.isEmpty()) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            PcIcon(PcIcons.Folder, tint = PcTheme.colors.textSecondary)
                         }
                     }
-                    Column(Modifier.padding(PcTheme.spacing.md), verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.xs)) {
-                        PcText(catalog.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        PcText(catalog.summary(), color = PcTheme.colors.textSecondary, style = PcTheme.typography.label)
+                    for (item in covers) {
+                        CatalogPreview(item, library, thumbnail, Modifier.weight(1f).fillMaxSize(), cropPhoto = true)
                     }
+                }
+                Column(Modifier.padding(PcTheme.spacing.md), verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.xs)) {
+                    PcText(catalog.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    PcText(catalog.summary(), color = PcTheme.colors.textSecondary, style = PcTheme.typography.label)
                 }
             }
         }
@@ -297,54 +295,56 @@ private fun CatalogContents(
         }
         return
     }
-    LazyVerticalGrid(
-        GridCells.Adaptive(176.dp),
-        Modifier.fillMaxWidth().testTag("catalog_contents"),
+    val indexed = remember(contents) { contents.withIndex().toList() }
+    GalleryGrid(
+        items = indexed,
+        key = { it.value.ref.stableKey() },
+        referenceItemWidth = 176.dp,
+        modifier = Modifier.fillMaxSize().testTag("catalog_contents"),
         contentPadding = PaddingValues(PcTheme.spacing.lg),
-        horizontalArrangement = Arrangement.spacedBy(PcTheme.spacing.md),
-        verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.lg),
-    ) {
-        itemsIndexed(contents, key = { _, item -> item.ref.stableKey() }) { index, item ->
-            val type = item.typeLabel()
-            val accessibilityLabel = "$type ${index + 1}"
-            Column(Modifier.fillMaxWidth()) {
-                CatalogPreview(
-                    item, library, thumbnail,
-                    Modifier.fillMaxWidth().aspectRatio(1.6f).clip(PcTheme.shapes.small)
-                        .clickable(role = Role.Button, onClickLabel = "View $type") { onOpen(item.ref) }
-                        .semantics { contentDescription = accessibilityLabel }
-                        .testTag("catalog_preview_${item.ref.stableKey()}"),
-                )
+        horizontalGap = PcTheme.spacing.md,
+        verticalGap = PcTheme.spacing.lg,
+        previewAspectRatio = { 1.6f },
+    ) { (index, item), geometry ->
+        val type = item.typeLabel()
+        val accessibilityLabel = "$type ${index + 1}"
+        Column(Modifier.fillMaxWidth()) {
+            CatalogPreview(
+                item, library, thumbnail,
+                Modifier.fillMaxWidth().height(geometry.previewHeight).clip(PcTheme.shapes.small)
+                    .clickable(role = Role.Button, onClickLabel = "View $type") { onOpen(item.ref) }
+                    .semantics { contentDescription = accessibilityLabel }
+                    .testTag("catalog_preview_${item.ref.stableKey()}"),
+            )
+            Row(
+                Modifier.fillMaxWidth().padding(top = PcTheme.spacing.xs),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(top = PcTheme.spacing.xs),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(PcTheme.spacing.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(PcTheme.spacing.xs),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        PcIcon(
-                            if (item is CatalogMedia.Photo) PcIcons.Photo else PcIcons.Frame,
-                            contentDescription = type, tint = PcTheme.colors.textSecondary,
+                    PcIcon(
+                        if (item is CatalogMedia.Photo) PcIcons.Photo else PcIcons.Frame,
+                        contentDescription = type, tint = PcTheme.colors.textSecondary,
+                    )
+                    if (item is CatalogMedia.Combo) {
+                        val combo = item.combo.combo
+                        PcText(
+                            "${combo.canvasWidth} × ${combo.canvasHeight}",
+                            color = PcTheme.colors.textSecondary, style = PcTheme.typography.label,
                         )
-                        if (item is CatalogMedia.Combo) {
-                            val combo = item.combo.combo
-                            PcText(
-                                "${combo.canvasWidth} × ${combo.canvasHeight}",
-                                color = PcTheme.colors.textSecondary, style = PcTheme.typography.label,
-                            )
-                        }
                     }
-                    CatalogMenu(
-                        "Actions for ${accessibilityLabel.lowercase()}", !busy,
-                        Modifier.testTag("catalog_actions_${item.ref.stableKey()}"),
-                    ) { close ->
-                        CatalogMenuAction("Add to catalogs…", close) { onAssign(item.ref) }
-                        CatalogMenuAction("Remove from this catalog", close) { onUnlink(item.ref) }
-                        CatalogMenuAction("Delete original…", close, danger = true) { onDelete(item) }
-                    }
+                }
+                CatalogMenu(
+                    "Actions for ${accessibilityLabel.lowercase()}", !busy,
+                    Modifier.testTag("catalog_actions_${item.ref.stableKey()}"),
+                ) { close ->
+                    CatalogMenuAction("Add to catalogs…", close) { onAssign(item.ref) }
+                    CatalogMenuAction("Remove from this catalog", close) { onUnlink(item.ref) }
+                    CatalogMenuAction("Delete original…", close, danger = true) { onDelete(item) }
                 }
             }
         }

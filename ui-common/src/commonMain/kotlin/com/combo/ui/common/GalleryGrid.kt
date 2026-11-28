@@ -31,6 +31,7 @@ fun <T> GalleryGrid(
     horizontalGap: Dp = 0.dp,
     verticalGap: Dp = horizontalGap,
     previewAspectRatio: (T) -> Float = { 1f },
+    fillHeight: Boolean = true,
     itemContent: @Composable (T, GalleryCellGeometry) -> Unit,
 ) {
     val density = LocalDensity.current
@@ -49,7 +50,7 @@ fun <T> GalleryGrid(
         LazyVerticalGrid(
             columns = GridCells.Fixed(columns),
             state = state,
-            modifier = Modifier.fillMaxSize(),
+            modifier = if (fillHeight) Modifier.fillMaxSize() else Modifier.fillMaxWidth(),
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(horizontalGap),
             verticalArrangement = Arrangement.spacedBy(verticalGap),
