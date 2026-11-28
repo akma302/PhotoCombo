@@ -1,9 +1,11 @@
 package com.combo.ui.common.designsystem.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
@@ -84,5 +86,37 @@ class PcIconButtonTest {
         button.assertWidthIsEqualTo(44.dp).assertHeightIsEqualTo(44.dp)
         button.performMouseInput { click(topLeft + androidx.compose.ui.geometry.Offset(2f, 2f)) }
         assertEquals(1, clicks)
+    }
+
+    @Test
+    fun pointerFocusDoesNotLeaveATooltipBehindWhenHoverMoves() = runSkikoComposeUiTest(Size(400f, 220f)) {
+        setContent {
+            PcTheme(motion = PcMotion(tooltipDelayMillis = 20)) {
+                Row(Modifier.padding(56.dp)) {
+                    PcIconButton(PcIcons.Add, "Add to catalogs", {}, Modifier.testTag("add"))
+                    PcIconButton(PcIcons.Delete, "Delete", {}, Modifier.testTag("delete"))
+                }
+            }
+        }
+        val add = onNodeWithTag("add")
+        add.performMouseInput { moveTo(center); click() }
+        // Focus can remain on the invoking button when its dialog closes.
+        add.requestFocus().assertIsFocused()
+        mainClock.advanceTimeBy(100)
+        onNodeWithText("Add to catalogs").assertIsDisplayed()
+
+        val delete = onNodeWithTag("delete")
+        delete.performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(100)
+        add.assertIsFocused()
+        onNodeWithText("Delete").assertIsDisplayed()
+        onNodeWithText("Add to catalogs").assertDoesNotExist()
+
+        delete.performMouseInput { moveTo(topLeft - Offset(0f, 24f)) }
+        onNodeWithText("Delete").assertDoesNotExist()
+        add.performKeyInput { pressKey(Key.Tab) }
+        mainClock.advanceTimeBy(100)
+        delete.assertIsFocused()
+        onNodeWithText("Delete").assertIsDisplayed()
     }
 }

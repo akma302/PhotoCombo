@@ -14,9 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -39,11 +41,13 @@ fun PcTooltip(text: String, modifier: Modifier = Modifier, enabled: Boolean = tr
     var hovered by remember { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
+    val keyboardFocus = focused && LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val showTooltip = enabled && (hovered || keyboardFocus)
     val delayMillis = PcTheme.motion.tooltipDelayMillis
     val gap = with(LocalDensity.current) { PcTheme.spacing.sm.roundToPx() }
-    LaunchedEffect(hovered, focused, enabled, delayMillis) {
+    LaunchedEffect(showTooltip, delayMillis) {
         visible = false
-        if (enabled && (hovered || focused)) {
+        if (showTooltip) {
             delay(delayMillis.toLong())
             visible = true
         }
@@ -52,7 +56,7 @@ fun PcTooltip(text: String, modifier: Modifier = Modifier, enabled: Boolean = tr
         .onPointerEvent(PointerEventType.Exit) { hovered = false }
         .onFocusChanged { focused = it.hasFocus }.focusGroup()) {
         content()
-        if (visible) {
+        if (visible && showTooltip) {
             Popup(popupPositionProvider = remember(gap) { PcAnchorPosition(gap, above = true) },
                 properties = PopupProperties(focusable = false)) {
                 PcSurface(modifier = Modifier.pcPopupAppearance()
