@@ -26,11 +26,13 @@ class PhotoViewerDesignSystemTest {
         setContent { PcDesktopTheme {
             PhotoViewerContent("b", PhotoViewerViewModel.State(photos), { back++ }, { loaded += it })
         } }
-        onNodeWithText("second.jpg").assertExists()
+        onNodeWithText("2 / 2").assertIsDisplayed()
+        onNodeWithText("second.jpg").assertDoesNotExist()
         assertEquals(1, loaded.last())
         onNodeWithTag("photo_viewer").performKeyInput { pressKey(Key.DirectionLeft) }
         waitForIdle()
-        onNodeWithText("first.jpg").assertExists()
+        onNodeWithText("1 / 2").assertIsDisplayed()
+        onNodeWithText("first.jpg").assertDoesNotExist()
         assertEquals(0, loaded.last())
         onNodeWithContentDescription("Back").performClick()
         assertEquals(1, back)
@@ -45,7 +47,7 @@ class PhotoViewerDesignSystemTest {
     }
 
     @Test
-    fun viewerRendersAtNarrowAndWideSizesWithLongName() {
+    fun viewerRendersAtNarrowAndWideSizesWithoutShowingFileNames() {
         for ((width, density, font) in listOf(Triple(420, 1.5f, 1.25f), Triple(1200, 1f, 1f))) {
             runSkikoComposeUiTest(Size(width * density, 700 * density), density = Density(density, font)) {
                 val photo = photoEntity("fixture", "A very long photograph name with spaces and details.jpg")
@@ -56,7 +58,8 @@ class PhotoViewerDesignSystemTest {
                     PhotoViewerContent(photo.id, PhotoViewerViewModel.State(listOf(photo), mapOf(photo.id to bitmap)), {}, {})
                 } }
                 onNodeWithContentDescription("Back").assertIsDisplayed()
-                onNodeWithText(photo.originalName.orEmpty()).assertIsDisplayed()
+                onNodeWithText("1 / 1").assertIsDisplayed()
+                onNodeWithText(photo.originalName.orEmpty()).assertDoesNotExist()
                 val capture = onNodeWithTag("photo_viewer").captureToImage()
                 val bytes = Image.makeFromBitmap(capture.asSkiaBitmap()).use { image ->
                     checkNotNull(image.encodeToData(EncodedImageFormat.PNG)).use { it.bytes }

@@ -22,16 +22,16 @@ import kotlinx.coroutines.launch
 
 internal sealed interface CatalogMedia {
     val ref: CatalogItemRef
-    val name: String
+    val listedAt: Long
 
     data class Photo(val photo: PhotoEntity) : CatalogMedia {
         override val ref = CatalogItemRef.Photo(photo.id)
-        override val name = photo.originalName ?: photo.fileName
+        override val listedAt = photo.importedAt
     }
 
     data class Combo(val combo: ComboWithItems) : CatalogMedia {
         override val ref = CatalogItemRef.Combo(combo.combo.id)
-        override val name = combo.combo.name
+        override val listedAt = combo.combo.updatedAt
     }
 }
 
@@ -42,14 +42,14 @@ internal data class CatalogLibrary(
     val byRef: Map<CatalogItemRef, CatalogMedia> = media.associateBy { it.ref },
 ) {
     fun contents(catalog: Catalog): List<CatalogMedia> =
-        catalog.items.mapNotNull { byRef[it] }.sortedBy { it.name.lowercase() }
+        catalog.items.mapNotNull(byRef::get).sortedByDescending { it.listedAt }
 
     fun linkedCatalogs(ref: CatalogItemRef): Int = catalogs.count { ref in it.items }
 
     fun combosUsing(ref: CatalogItemRef.Photo): List<String> =
         media.filterIsInstance<CatalogMedia.Combo>()
             .filter { combo -> combo.combo.items.any { it.photoId == ref.photoId } }
-            .map { it.name }
+            .map { it.combo.combo.name }
 }
 
 class CatalogsViewModel(

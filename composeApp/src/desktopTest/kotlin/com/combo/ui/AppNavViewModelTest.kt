@@ -185,8 +185,8 @@ class AppNavViewModelTest : UiTestBase() {
         onNodeWithTag(PHOTO_CELL_TAG_PREFIX + "p5").performClick()
         waitForIdle()
 
-        onNodeWithText("photo-5.jpg").assertIsDisplayed()
-        onNodeWithText("photo-1.jpg").assertDoesNotExist()
+        onNodeWithText("5 / 6").assertIsDisplayed()
+        onNodeWithText("photo-5.jpg").assertDoesNotExist()
         assertTrue("выбранное фото загружено", requested.contains("p5"))
         assertFalse("просмотр не должен начинать загрузку с нулевой страницы", requested.contains("p1"))
     }
@@ -320,29 +320,38 @@ class AppNavViewModelTest : UiTestBase() {
                 onNodeWithText("Create catalog").performClick()
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("This catalog is empty").fetchSemanticsNodes().isNotEmpty() }
                 onNodeWithText("Add items").performClick()
-                onNodeWithText("Forest.jpg").performClick()
+                capturePreview("catalogs-picker", onNodeWithTag("catalog_picker_grid").captureToImage())
+                onNodeWithTag("catalog_pick_photo:p1").performClick()
+                onNodeWithText("Forest.jpg").assertDoesNotExist()
+                onNodeWithContentDescription("Forest.jpg").assertDoesNotExist()
                 onNode(hasText("Combos") and hasAnyAncestor(isDialog())).performClick()
-                onNodeWithText("Weekend").performClick()
+                onNodeWithTag("catalog_pick_combo:c1").performClick()
+                onNodeWithText("Weekend").assertDoesNotExist()
                 onNodeWithText("2 selected").assertIsDisplayed()
                 onNode(hasText("Add items") and hasAnyAncestor(isDialog())).performClick()
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("1 photo · 1 combo").fetchSemanticsNodes().isNotEmpty() }
+                onNodeWithText("Forest.jpg").assertDoesNotExist()
+                onNodeWithText("Weekend").assertDoesNotExist()
+                onNodeWithTag("catalog_preview_photo:p1").assertIsDisplayed()
+                onNodeWithTag("catalog_preview_combo:c1").assertIsDisplayed()
                 capturePreview("catalogs-mixed", onNodeWithTag("catalogs_screen").captureToImage())
                 onNodeWithText("Add items").performClick()
-                onNodeWithText("Forest.jpg · Already added").assertIsNotEnabled()
+                onNodeWithTag("catalog_pick_photo:p1").assertIsNotEnabled()
                 onNodeWithText("Cancel").performClick()
-                onNodeWithContentDescription("Actions for Forest.jpg").performMouseInput { click() }
+                onNodeWithTag("catalog_actions_photo:p1").performMouseInput { click() }
                 onNodeWithText("Delete original…").performClick()
                 onNodeWithText("This photo is used in a combo").assertIsDisplayed()
+                onNodeWithText("Forest.jpg", substring = true).assertDoesNotExist()
                 onNodeWithText("Close").performClick()
-                onNodeWithContentDescription("Actions for Forest.jpg").performMouseInput { click() }
+                onNodeWithTag("catalog_actions_photo:p1").performMouseInput { click() }
                 onNodeWithText("Remove from this catalog").performClick()
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("0 photos · 1 combo").fetchSemanticsNodes().isNotEmpty() }
                 pressEsc()
                 onNodeWithTag("catalog_card_catalog-1").performClick()
-                onNodeWithContentDescription("Forest.jpg").assertIsDisplayed()
-                onNodeWithContentDescription("Actions for Weekend").performMouseInput { click() }
+                onNodeWithTag("catalog_preview_photo:p1").assertIsDisplayed()
+                onNodeWithTag("catalog_actions_combo:c1").performMouseInput { click() }
                 onNodeWithText("Delete original…").performClick()
-                onNodeWithText("“Weekend” will be permanently deleted. Its links in 2 catalogs will also be removed.").assertIsDisplayed()
+                onNodeWithText("This combo will be permanently deleted. Its links in 2 catalogs will also be removed.").assertIsDisplayed()
                 onNodeWithText("Delete original").performClick()
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("1 photo · 0 combos").fetchSemanticsNodes().isNotEmpty() }
                 pressEsc()

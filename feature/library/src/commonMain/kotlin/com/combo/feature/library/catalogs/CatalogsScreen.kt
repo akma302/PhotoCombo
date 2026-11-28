@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -200,17 +201,22 @@ fun CatalogsScreen(
     deleting?.let { item ->
         val using = (item.ref as? CatalogItemRef.Photo)?.let(currentLibrary::combosUsing).orEmpty()
         val count = currentLibrary.linkedCatalogs(item.ref)
+        val preview: @Composable () -> Unit = {
+            CatalogPreview(item, currentLibrary, vm::thumbnail, Modifier.fillMaxWidth().aspectRatio(1.9f))
+        }
         if (using.isNotEmpty()) {
             CatalogConfirm(
                 "This photo is used in a combo",
-                "“${item.name}” is used in ${using.joinToString { "“$it”" }}. Replace or remove it in those combos before deleting the original.",
+                "Replace or remove this photo in ${using.joinToString { "“$it”" }} before deleting the original.",
                 onDismiss = { deleting = null },
+                preview = preview,
             )
         } else {
             CatalogConfirm(
                 "Delete original?",
-                "“${item.name}” will be permanently deleted. Its links in ${quantity(count, "catalog")} will also be removed.",
+                "This ${item.typeLabel().lowercase()} will be permanently deleted. Its links in ${quantity(count, "catalog")} will also be removed.",
                 "Delete original", busy, message, { deleting = null },
+                preview = preview,
             ) {
                 vm.deleteOriginal(item.ref) { deleting = null }
             }
@@ -298,20 +304,43 @@ private fun CatalogContents(
         horizontalArrangement = Arrangement.spacedBy(PcTheme.spacing.md),
         verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.lg),
     ) {
-        items(contents, key = { it.ref.stableKey() }) { item ->
+        itemsIndexed(contents, key = { _, item -> item.ref.stableKey() }) { index, item ->
+            val type = item.typeLabel()
+            val accessibilityLabel = "$type ${index + 1}"
             Column(Modifier.fillMaxWidth()) {
                 CatalogPreview(
                     item, library, thumbnail,
                     Modifier.fillMaxWidth().aspectRatio(1.6f).clip(PcTheme.shapes.small)
-                        .clickable(role = Role.Button, onClickLabel = "View ${item.typeLabel()}") { onOpen(item.ref) }
-                        .semantics { contentDescription = item.name },
+                        .clickable(role = Role.Button, onClickLabel = "View $type") { onOpen(item.ref) }
+                        .semantics { contentDescription = accessibilityLabel }
+                        .testTag("catalog_preview_${item.ref.stableKey()}"),
                 )
-                Row(Modifier.fillMaxWidth().padding(top = PcTheme.spacing.xs), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        PcText(item.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        PcText(item.typeLabel(), color = PcTheme.colors.textSecondary, style = PcTheme.typography.label)
+                Row(
+                    Modifier.fillMaxWidth().padding(top = PcTheme.spacing.xs),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(PcTheme.spacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PcIcon(
+                            if (item is CatalogMedia.Photo) PcIcons.Photo else PcIcons.Frame,
+                            contentDescription = type, tint = PcTheme.colors.textSecondary,
+                        )
+                        if (item is CatalogMedia.Combo) {
+                            val combo = item.combo.combo
+                            PcText(
+                                "${combo.canvasWidth} × ${combo.canvasHeight}",
+                                color = PcTheme.colors.textSecondary, style = PcTheme.typography.label,
+                            )
+                        }
                     }
-                    CatalogMenu("Actions for ${item.name}", !busy) { close ->
+                    CatalogMenu(
+                        "Actions for ${accessibilityLabel.lowercase()}", !busy,
+                        Modifier.testTag("catalog_actions_${item.ref.stableKey()}"),
+                    ) { close ->
                         CatalogMenuAction("Add to catalogs…", close) { onAssign(item.ref) }
                         CatalogMenuAction("Remove from this catalog", close) { onUnlink(item.ref) }
                         CatalogMenuAction("Delete original…", close, danger = true) { onDelete(item) }
@@ -375,7 +404,12 @@ private fun CatalogEmpty(title: String, detail: String? = null) {
 }
 
 @Composable
-private fun CatalogMenu(label: String, enabled: Boolean, actions: @Composable (() -> Unit) -> Unit) {
+private fun CatalogMenu(
+    label: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    actions: @Composable (() -> Unit) -> Unit,
+) {
     var expanded by remember { mutableStateOf(false) }
     val anchor = remember { FocusRequester() }
     val menu = remember { FocusRequester() }
@@ -385,7 +419,7 @@ private fun CatalogMenu(label: String, enabled: Boolean, actions: @Composable ((
         Unit
     }
     Box {
-        PcIconButton(PcIcons.More, label, { expanded = true }, Modifier.focusRequester(anchor), enabled = enabled)
+        PcIconButton(PcIcons.More, label, { expanded = true }, modifier.focusRequester(anchor), enabled = enabled)
         if (expanded) Popup(
             alignment = Alignment.BottomEnd,
             onDismissRequest = close,
@@ -417,7 +451,7 @@ internal fun CatalogItemRef.stableKey(): String = when (this) {
     is CatalogItemRef.Combo -> "combo:$comboId"
 }
 
-private fun CatalogMedia.typeLabel(): String = if (this is CatalogMedia.Photo) "Photo" else "Combo"
+internal fun CatalogMedia.typeLabel(): String = if (this is CatalogMedia.Photo) "Photo" else "Combo"
 
 private fun Catalog.summary(): String =
     "${quantity(items.count { it is CatalogItemRef.Photo }, "photo")} · ${quantity(items.count { it is CatalogItemRef.Combo }, "combo")}"

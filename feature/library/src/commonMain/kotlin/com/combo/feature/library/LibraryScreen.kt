@@ -109,10 +109,7 @@ fun LibraryScreen(
     )
     if (pendingDeletion.isNotEmpty()) {
         val description = if (pendingDeletion.size == 1) {
-            val photo = photos.find { it.id == pendingDeletion.single() }
-            val name = photo?.originalName ?: photo?.fileName
-            if (name != null) "“$name” will be permanently deleted if it is unused by combos."
-            else "The selected photo will be permanently deleted if it is unused by combos."
+            "The selected photo will be permanently deleted if it is unused by combos."
         } else {
             "Selected photos that are unused by combos will be permanently deleted."
         }

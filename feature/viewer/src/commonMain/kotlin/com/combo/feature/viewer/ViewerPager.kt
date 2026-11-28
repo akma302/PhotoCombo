@@ -40,7 +40,7 @@ internal fun <T> ViewerPager(
     initialId: String,
     pages: List<T>,
     pageId: (T) -> String,
-    title: (T) -> String,
+    title: (T, Int) -> String,
     tag: String,
     onBack: () -> Unit,
     onPageChanged: (Int) -> Unit,
@@ -74,7 +74,7 @@ internal fun <T> ViewerPager(
         }
         delta != 0
     }) {
-        ViewerChrome(pages.getOrNull(currentPage)?.let(title).orEmpty(), tag, onBack) {
+        ViewerChrome(pages.getOrNull(currentPage)?.let { title(it, currentPage) }.orEmpty(), tag, onBack) {
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.fillMaxSize(),
