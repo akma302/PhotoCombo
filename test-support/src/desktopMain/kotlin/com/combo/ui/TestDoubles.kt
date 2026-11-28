@@ -69,6 +69,7 @@ fun comboItemEntity(
 
 /** Репозиторий фото в памяти: тесты ViewModel'ей подсовывают его вместо Room. */
 class FakePhotoRepository(initial: List<PhotoEntity> = emptyList()) : PhotoRepository {
+    override suspend fun retryPendingDeletions() = Unit
     val state = MutableStateFlow(initial)
 
     /** Доставка нового списка активным коллекторам — как Room отдаёт результат запроса. */

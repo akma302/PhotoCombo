@@ -61,6 +61,11 @@ class LibraryImportAndMessageTest : UiTestBase() {
         waitUntil { onAllNodesWithTag(PHOTO_CELL_TAG_PREFIX + "used").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag(PHOTO_CELL_TAG_PREFIX + "used").performMouseInput { rightClick() }
         onNodeWithTag(LIB_DELETE_TAG).performClick()
+        assertEquals(0, deleteCalls)
+        onNodeWithText("Cancel").performClick()
+        assertEquals(0, deleteCalls)
+        onNodeWithTag(LIB_DELETE_TAG).performClick()
+        onNodeWithText("Delete original").performClick()
         assertEquals(1, deleteCalls)
         assertEquals(listOf("used"), base.state.value.map { it.id })
         onNodeWithText("Selected: 0").assertExists()

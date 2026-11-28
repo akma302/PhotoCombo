@@ -14,8 +14,11 @@ import com.combo.ui.common.designsystem.theme.PcTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
@@ -23,10 +26,13 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.combo.di.EntryArgs
+import com.combo.domain.CatalogItemRef
 import com.combo.feature.builder.ComboBuilderScreen
 import com.combo.feature.builder.ComboBuilderViewModel
 import com.combo.feature.combo_list.ComboListScreen
 import com.combo.feature.library.LibraryScreen
+import com.combo.feature.library.catalogs.AssignToCatalogsDialog
+import com.combo.feature.library.catalogs.CatalogsScreen
 import com.combo.feature.viewer.ComboViewerScreen
 import com.combo.feature.viewer.PhotoViewerScreen
 import com.combo.ui.common.BackDispatcher
@@ -62,6 +68,14 @@ fun AppNav(backDispatcher: BackDispatcher) {
     val backStack = remember { mutableStateListOf<NavKey>(ScreenKey.Library) }
     val current = backStack.lastOrNull()
     val rootOwner = rememberCompositionViewModelStoreOwner()
+    var assignment by remember { mutableStateOf(emptySet<CatalogItemRef>()) }
+    val tabs = remember {
+        listOf<PcOption<NavKey>>(
+            PcOption(ScreenKey.Library, "Photos", PcIcons.Photo),
+            PcOption(ScreenKey.Combos, "Combos", PcIcons.Frame),
+            PcOption(ScreenKey.Catalogs, "Catalogs", PcIcons.Folder),
+        )
+    }
 
     // Нижний обработчик: стек уходит на шаг назад. Держится всё время жизни AppNav,
     // поэтому регистрация «поверх» него всегда перекрывает его.
@@ -90,6 +104,7 @@ fun AppNav(backDispatcher: BackDispatcher) {
                                         LibraryScreen(
                                             onOpenViewer = { backStack.add(ScreenKey.Viewer(it)) },
                                             onCreateCombo = { backStack.add(ScreenKey.Builder(photos = it)) },
+                                            onAddToCatalogs = { ids -> assignment = ids.map { CatalogItemRef.Photo(it) }.toSet() },
                                         )
                                     }
                                 }
@@ -99,6 +114,21 @@ fun AppNav(backDispatcher: BackDispatcher) {
                                             onOpenBuilder = { backStack.add(ScreenKey.Builder(comboId = it)) },
                                             onCreateCombo = { backStack.add(ScreenKey.Builder()) },
                                             onOpenViewer = { backStack.add(ScreenKey.ComboViewer(it)) },
+                                            onAddToCatalogs = { assignment = setOf(CatalogItemRef.Combo(it)) },
+                                        )
+                                    }
+                                }
+                                entry<ScreenKey.Catalogs> {
+                                    CompositionLocalProvider(LocalViewModelStoreOwner provides rootOwner) {
+                                        CatalogsScreen(
+                                            onOpen = { item ->
+                                                backStack.add(
+                                                    when (item) {
+                                                        is CatalogItemRef.Photo -> ScreenKey.Viewer(item.photoId)
+                                                        is CatalogItemRef.Combo -> ScreenKey.ComboViewer(item.comboId)
+                                                    },
+                                                )
+                                            },
                                         )
                                     }
                                 }
@@ -132,17 +162,22 @@ fun AppNav(backDispatcher: BackDispatcher) {
                             },
                         )
                     }
-                    if (current is ScreenKey.Library || current is ScreenKey.Combos) {
+                    if (current != null && tabs.any { it.value == current }) {
                         PcDivider()
                         PcSurface(Modifier.fillMaxWidth()) {
                             PcSegmentedControl(
-                                options = listOf(PcOption(false, "Photos", PcIcons.Photo), PcOption(true, "Combos", PcIcons.Frame)),
-                                value = current is ScreenKey.Combos,
-                                onValueChange = { backStack.switchTab(if (it) ScreenKey.Combos else ScreenKey.Library) },
+                                options = tabs,
+                                value = current,
+                                onValueChange = { backStack.switchTab(it) },
                                 modifier = Modifier.fillMaxWidth().padding(PcTheme.spacing.sm),
                             )
                         }
                     }
+                }
+            }
+            if (assignment.isNotEmpty()) {
+                CompositionLocalProvider(LocalViewModelStoreOwner provides rootOwner) {
+                    AssignToCatalogsDialog(assignment, onDismiss = { assignment = emptySet() })
                 }
             }
         }

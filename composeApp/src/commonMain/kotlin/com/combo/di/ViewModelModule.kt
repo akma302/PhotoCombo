@@ -5,6 +5,7 @@ import com.combo.domain.ComboPngExporter
 import com.combo.feature.builder.ComboBuilderViewModel
 import com.combo.feature.combo_list.ComboListViewModel
 import com.combo.feature.library.LibraryViewModel
+import com.combo.feature.library.catalogs.CatalogsViewModel
 import com.combo.feature.viewer.ComboViewerViewModel
 import com.combo.feature.viewer.PhotoViewerViewModel
 import org.koin.core.module.dsl.viewModel
@@ -27,6 +28,8 @@ val viewModelModule = module {
     viewModel {
         LibraryViewModel(photoRepo = get(), picker = get(), settingsRepository = get(), thumbnailSource = get())
     }
+
+    viewModel { CatalogsViewModel(catalogs = get(), photoRepo = get(), comboRepo = get(), thumbnails = get()) }
 
     viewModel {
         ComboListViewModel(

@@ -7,7 +7,7 @@ import androidx.room.RoomDatabaseConstructor
 import androidx.room.TypeConverters
 
 /**
- * База приложения: фото, комбо и рамки комбо (в каждой рамке одно фото). Схема
+ * База приложения: фото, комбо с рамками, каталоги и ссылки на оригиналы. Схема
  * экспортируется в `data/schemas`. При любом изменении сущностей нужно повысить
  * `version` и написать миграцию (см. `Migrations.kt`).
  */
@@ -16,8 +16,12 @@ import androidx.room.TypeConverters
         PhotoEntity::class,
         ComboEntity::class,
         ComboItemEntity::class,
+        CatalogEntity::class,
+        CatalogPhotoLink::class,
+        CatalogComboLink::class,
+        PendingPhotoDeletion::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 @TypeConverters(BackgroundConverters::class)
@@ -25,6 +29,7 @@ import androidx.room.TypeConverters
 abstract class AppDb : RoomDatabase() {
     abstract fun photos(): PhotoDao
     abstract fun combos(): ComboDao
+    abstract fun catalogs(): CatalogDao
 }
 
 /**

@@ -14,28 +14,44 @@ import com.combo.data.PhotoStorage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okio.IOException
 
 /** Репозиторий фото: владеет сущностями, конвейер импорта делегирует [PhotoImporter]. */
 class PhotoRepositoryImpl(
     private val photoDao: PhotoDao,
-    private val comboDao: ComboDao,
     private val storage: PhotoStorage,
     private val importer: PhotoImporter,
     private val ioDispatcher: CoroutineDispatcher,
 ) : PhotoRepository {
+    private val cleanupLock = Mutex()
 
     override fun all(): Flow<List<PhotoEntity>> = photoDao.all()
 
     override suspend fun get(id: String): PhotoEntity? = photoDao.get(id)
 
     override suspend fun delete(id: String): DeleteResult = withContext(ioDispatcher) {
-        val photo = photoDao.get(id)
-        if (photo == null) return@withContext DeleteResult.DELETED
-        if (comboDao.isPhotoUsed(id)) return@withContext DeleteResult.BLOCKED_IF_USED_IN_COMBO
-        photoDao.delete(photo)
-        storage.deletePhotoFiles(photo.fileName, id)
-        DeleteResult.DELETED
+        if (!photoDao.deleteOriginal(id)) return@withContext DeleteResult.BLOCKED_IF_USED_IN_COMBO
+        if (id in cleanPendingDeletions()) DeleteResult.FILE_CLEANUP_PENDING else DeleteResult.DELETED
+    }
+
+    override suspend fun retryPendingDeletions() {
+        withContext(ioDispatcher) { cleanPendingDeletions() }
+    }
+
+    private suspend fun cleanPendingDeletions(): Set<String> = cleanupLock.withLock {
+        val remaining = mutableSetOf<String>()
+        for (deletion in photoDao.pendingDeletions()) {
+            try {
+                storage.removeOriginalFiles(deletion.fileName, deletion.photoId)
+                photoDao.finishDeletion(deletion.photoId)
+            } catch (_: IOException) {
+                remaining.add(deletion.photoId)
+            }
+        }
+        remaining
     }
 
     override suspend fun importPhotos(sources: List<ImageSource>): ImportResult =

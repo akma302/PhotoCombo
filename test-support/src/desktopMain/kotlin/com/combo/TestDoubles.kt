@@ -6,12 +6,9 @@ import com.combo.core.image.ExifOrientation
 import com.combo.core.image.ImageCodec
 import com.combo.core.image.ImageFormat
 import com.combo.core.platform.Logger
-import com.combo.data.ComboDao
-import com.combo.data.ComboEntity
-import com.combo.data.ComboItemEntity
-import com.combo.data.ComboWithItems
 import com.combo.data.PhotoDao
 import com.combo.data.PhotoEntity
+import com.combo.data.PendingPhotoDeletion
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import okio.Path
@@ -19,6 +16,8 @@ import okio.Path
 /** DAO фото в памяти: строки в порядке вставки, сбои записи — по флагу теста. */
 class FakePhotoDao : PhotoDao {
     val rows = LinkedHashMap<String, PhotoEntity>()
+    val pending = LinkedHashMap<String, PendingPhotoDeletion>()
+    var usedPhotoIds: Set<String> = emptySet()
 
     /** Следующий insert упадёт: имитация сбоя записи после успешного копирования. */
     var failNextInsert = false
@@ -42,25 +41,18 @@ class FakePhotoDao : PhotoDao {
     override suspend fun delete(p: PhotoEntity) {
         rows.remove(p.id)
     }
-}
 
-/** DAO комбо: тестам репозитория фото нужно только «используется ли фото». */
-class FakeComboDao : ComboDao {
-    var usedPhotoIds: Set<String> = emptySet()
+    override suspend fun isUsedInCombo(photoId: String): Boolean = photoId in usedPhotoIds
 
-    override fun all(): Flow<List<ComboWithItems>> = flowOf(emptyList())
+    override suspend fun enqueueDeletion(deletion: PendingPhotoDeletion) {
+        pending[deletion.photoId] = deletion
+    }
 
-    override suspend fun get(id: String): ComboWithItems? = null
+    override suspend fun pendingDeletions(): List<PendingPhotoDeletion> = pending.values.toList()
 
-    override suspend fun upsert(combo: ComboEntity) = error("not needed for this test")
-
-    override suspend fun deleteItems(comboId: String) = error("not needed for this test")
-
-    override suspend fun insertItems(items: List<ComboItemEntity>) = error("not needed for this test")
-
-    override suspend fun delete(comboId: String) = error("not needed for this test")
-
-    override suspend fun isPhotoUsed(photoId: String): Boolean = photoId in usedPhotoIds
+    override suspend fun finishDeletion(photoId: String) {
+        pending.remove(photoId)
+    }
 }
 
 /** Логгер, запоминающий предупреждения: тесты проверяют, что сбой не проглочен молча. */

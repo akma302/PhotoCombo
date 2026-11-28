@@ -21,6 +21,10 @@ import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -29,6 +33,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.test.rightClick
 import com.combo.ImageFixtures
 import com.combo.core.image.ImagePicker
 import com.combo.core.image.PngDestination
@@ -39,6 +44,8 @@ import com.combo.data.ComboWithItems
 import com.combo.data.PhotoEntity
 import com.combo.di.viewModelModule
 import com.combo.domain.BitmapSource
+import com.combo.domain.CatalogItemRef
+import com.combo.domain.CatalogRepository
 import com.combo.domain.ComboPngExporter
 import com.combo.domain.ComboRepository
 import com.combo.domain.PhotoRepository
@@ -52,6 +59,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.swing.Swing
 import kotlinx.coroutines.test.setMain
 import org.junit.Assert.assertTrue
@@ -90,6 +98,8 @@ class AppNavViewModelTest : UiTestBase() {
         comboRepo: ComboRepository = FakeComboRepository(),
         bitmapSource: BitmapSource = StubBitmapSource(),
         settings: FakeGallerySettingsRepository = FakeGallerySettingsRepository(),
+        catalogs: CatalogRepository? = null,
+        thumbnails: ThumbnailSource = EmptyThumbnailSource,
     ): KoinApplication = trackKoin(
         koinApplication {
             modules(
@@ -108,7 +118,8 @@ class AppNavViewModelTest : UiTestBase() {
                         ComboPngExporter(comboRepo, photoRepo, bitmapSource, output, ioDispatcher)
                     }
                     single<ImagePicker> { FakeImagePicker() }
-                    single<ThumbnailSource> { EmptyThumbnailSource }
+                    single<ThumbnailSource> { thumbnails }
+                    if (catalogs != null) single { catalogs }
                     single<IdGenerator> {
                         var nextId = 0
                         IdGenerator { "gen-${nextId++}" }
@@ -281,6 +292,94 @@ class AppNavViewModelTest : UiTestBase() {
         File("build/ui-previews", "$name.png").apply {
             parentFile.mkdirs()
             writeBytes(ImageFixtures.pngBytes(image))
+        }
+    }
+
+    @Test
+    fun mixedCatalogsCanBeManagedFromTheOverviewAndTheLibrary() {
+        val db = createAppDb(tempDir.newFile("catalogs.db"))
+        try {
+            val photos = listOf(photoEntity("p1", "Forest.jpg"), photoEntity("p2", "Lake.jpg"))
+            val comboRepo = ComboRepositoryImpl(db, db.combos())
+            var nextId = 0
+            val catalogs = CatalogRepository(db, IdGenerator { "catalog-${++nextId}" })
+            runBlocking {
+                for (photo in photos) db.photos().insert(photo)
+                comboRepo.saveCombo(comboEntity("c1", "Weekend"), listOf(comboItemEntity("i1", "c1", 0, photoId = "p1")))
+                catalogs.create("Shortlist", setOf(CatalogItemRef.Photo("p1"), CatalogItemRef.Combo("c1")))
+                catalogs.create("To sort")
+            }
+            runSkikoComposeUiTest(Size(1000f, 720f)) {
+                val bitmap = ImageFixtures.halvesBitmap(240, 160)
+                setAppNavContent(appKoin(FakePhotoRepository(photos), comboRepo, catalogs = catalogs, thumbnails = ThumbnailSource { bitmap }))
+                onNodeWithText("Catalogs").performMouseInput { click() }
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("catalog_card_catalog-1").fetchSemanticsNodes().isNotEmpty() }
+                capturePreview("catalogs-overview", onNodeWithTag("catalogs_screen").captureToImage())
+                onNodeWithText("New catalog").performClick()
+                onNodeWithContentDescription("Name").performTextReplacement("Trips")
+                onNodeWithText("Create catalog").performClick()
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("This catalog is empty").fetchSemanticsNodes().isNotEmpty() }
+                onNodeWithText("Add items").performClick()
+                onNodeWithText("Forest.jpg").performClick()
+                onNode(hasText("Combos") and hasAnyAncestor(isDialog())).performClick()
+                onNodeWithText("Weekend").performClick()
+                onNodeWithText("2 selected").assertIsDisplayed()
+                onNode(hasText("Add items") and hasAnyAncestor(isDialog())).performClick()
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("1 photo · 1 combo").fetchSemanticsNodes().isNotEmpty() }
+                capturePreview("catalogs-mixed", onNodeWithTag("catalogs_screen").captureToImage())
+                onNodeWithText("Add items").performClick()
+                onNodeWithText("Forest.jpg · Already added").assertIsNotEnabled()
+                onNodeWithText("Cancel").performClick()
+                onNodeWithContentDescription("Actions for Forest.jpg").performMouseInput { click() }
+                onNodeWithText("Delete original…").performClick()
+                onNodeWithText("This photo is used in a combo").assertIsDisplayed()
+                onNodeWithText("Close").performClick()
+                onNodeWithContentDescription("Actions for Forest.jpg").performMouseInput { click() }
+                onNodeWithText("Remove from this catalog").performClick()
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("0 photos · 1 combo").fetchSemanticsNodes().isNotEmpty() }
+                pressEsc()
+                onNodeWithTag("catalog_card_catalog-1").performClick()
+                onNodeWithContentDescription("Forest.jpg").assertIsDisplayed()
+                onNodeWithContentDescription("Actions for Weekend").performMouseInput { click() }
+                onNodeWithText("Delete original…").performClick()
+                onNodeWithText("“Weekend” will be permanently deleted. Its links in 2 catalogs will also be removed.").assertIsDisplayed()
+                onNodeWithText("Delete original").performClick()
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("1 photo · 0 combos").fetchSemanticsNodes().isNotEmpty() }
+                pressEsc()
+                onNodeWithText("Photos").performClick()
+                onNodeWithTag(PHOTO_CELL_TAG_PREFIX + "p2").performMouseInput { rightClick() }
+                onNodeWithText("Add to catalogs…").performClick()
+                onNodeWithText("Trips").performClick()
+                onNodeWithText("Add links").performClick()
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Add links").fetchSemanticsNodes().isEmpty() }
+            }
+            runBlocking {
+                assertEquals(null, comboRepo.get("c1"))
+                assertEquals(setOf(CatalogItemRef.Photo("p2")), catalogs.all().first().single { it.name == "Trips" }.items)
+                assertEquals(setOf(CatalogItemRef.Photo("p1")), catalogs.all().first().single { it.name == "Shortlist" }.items)
+            }
+            runSkikoComposeUiTest(Size(630f, 1050f), density = Density(1.5f, 1.25f)) {
+                setAppNavContent(appKoin(FakePhotoRepository(photos), comboRepo, catalogs = catalogs))
+                onNodeWithText("Catalogs").performClick()
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("catalog_card_catalog-1").fetchSemanticsNodes().isNotEmpty() }
+                capturePreview("catalogs-narrow", onNodeWithTag("catalogs_screen").captureToImage())
+                onNodeWithTag("catalog_card_catalog-1").performClick()
+                onNodeWithContentDescription("Catalog actions").performMouseInput { click() }
+                onNodeWithText("Rename catalog…").performClick()
+                onNodeWithContentDescription("Name").performTextReplacement("For print")
+                onNodeWithText("Save name").performClick()
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("For print").fetchSemanticsNodes().isNotEmpty() }
+                onNodeWithContentDescription("Catalog actions").performMouseInput { click() }
+                onNodeWithText("Delete catalog…").performClick()
+                onNodeWithText("Delete catalog").performClick()
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("catalog_overview").fetchSemanticsNodes().isNotEmpty() }
+            }
+            runBlocking {
+                assertEquals(listOf("To sort", "Trips"), catalogs.all().first().map { it.name })
+                assertTrue(db.photos().get("p1") != null)
+            }
+        } finally {
+            db.close()
         }
     }
 

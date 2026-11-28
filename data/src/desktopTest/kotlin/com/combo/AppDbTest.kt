@@ -4,6 +4,8 @@ import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import com.combo.core.background.BackgroundSpec
 import com.combo.data.AppDb
+import com.combo.data.CatalogEntity
+import com.combo.data.PendingPhotoDeletion
 import com.combo.data.ComboEntity
 import com.combo.data.ComboItemEntity
 import com.combo.data.PhotoEntity
@@ -103,13 +105,50 @@ class AppDbTest {
     @Test
     fun `deleting a combo removes its items`() = runBlocking {
         saveSampleCombo()
-        assertTrue(db.combos().isPhotoUsed("p1"))
+        assertTrue(db.photos().isUsedInCombo("p1"))
 
         db.combos().delete("c1")
 
         assertNull(db.combos().get("c1"))
-        assertFalse(db.combos().isPhotoUsed("p1"))
-        assertFalse(db.combos().isPhotoUsed("p2"))
+        assertFalse(db.photos().isUsedInCombo("p1"))
+        assertFalse(db.photos().isUsedInCombo("p2"))
+    }
+
+    @Test
+    fun `mixed catalogs preserve shared originals on unlink and upsert`() = runBlocking {
+        saveSampleCombo()
+        val catalogs = db.catalogs()
+        for (id in listOf("a", "b")) {
+            catalogs.insert(CatalogEntity(id, id))
+            catalogs.linkCombo(id, "c1")
+            catalogs.linkPhoto(id, "p1")
+        }
+        catalogs.linkPhoto("a", "p1")
+        catalogs.linkPhoto("a", "missing")
+        catalogs.linkCombo("missing", "c1")
+
+        db.combos().upsert(combo("c1").copy(name = "Edited"))
+        assertEquals("Edited", db.combos().get("c1")?.combo?.name)
+        assertEquals(listOf("c1", "c1"), catalogs.all().first().flatMap { it.comboIds })
+        assertEquals(listOf("p1", "p1"), catalogs.all().first().flatMap { it.photoIds })
+
+        catalogs.unlinkPhoto("a", "p1")
+        assertNotNull(db.photos().get("p1"))
+        assertEquals(listOf("p1"), catalogs.all().first().flatMap { it.photoIds })
+        assertFalse(db.photos().deleteOriginal("p1"))
+        assertTrue(db.photos().pendingDeletions().isEmpty())
+
+        catalogs.linkPhoto("a", "p1")
+        db.combos().delete("c1")
+        assertTrue(catalogs.all().first().all { it.comboIds.isEmpty() })
+        assertTrue(db.photos().deleteOriginal("p1"))
+        assertEquals(listOf(PendingPhotoDeletion("p1", "p1.jpg")), db.photos().pendingDeletions())
+        assertTrue(catalogs.all().first().all { it.photoIds.isEmpty() })
+
+        catalogs.linkPhoto("a", "p2")
+        catalogs.delete("a")
+        assertEquals(listOf("b"), catalogs.all().first().map { it.catalog.id })
+        assertNotNull(db.photos().get("p2"))
     }
 
     @Test

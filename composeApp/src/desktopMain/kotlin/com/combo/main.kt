@@ -1,6 +1,7 @@
 package com.combo
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -13,6 +14,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.combo.di.appModule
 import com.combo.di.desktopModule
 import com.combo.di.viewModelModule
+import com.combo.domain.PhotoRepository
 import com.combo.ui.common.PcDesktopTheme
 import com.combo.ui.AppNav
 import com.combo.ui.common.BackDispatcher
@@ -30,10 +32,12 @@ import java.awt.Dimension
  * получает «назад» — диалог, режим выбора или стек навигации.
  */
 fun main() {
-    startKoin {
+    val koin = startKoin {
         modules(appModule, desktopModule(), viewModelModule)
-    }
+    }.koin
+    val photos = koin.get<PhotoRepository>()
     application {
+        LaunchedEffect(photos) { photos.retryPendingDeletions() }
         val backDispatcher = remember { BackDispatcher() }
         val windowState = rememberWindowState(width = 480.dp, height = 860.dp)
         Window(
