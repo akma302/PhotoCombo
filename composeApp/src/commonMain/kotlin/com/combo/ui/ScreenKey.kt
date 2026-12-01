@@ -17,9 +17,9 @@ sealed interface ScreenKey : NavKey {
 
     data object Catalogs : ScreenKey
 
-    data class Viewer(val photoId: String) : ScreenKey
+    data class Viewer(val photoId: String, val pageIds: List<String>? = null) : ScreenKey
 
-    data class ComboViewer(val comboId: String) : ScreenKey
+    data class ComboViewer(val comboId: String, val pageIds: List<String>? = null) : ScreenKey
 
     /** `comboId` — открытие существующего комбо; `photos` — порядок фото нового комбо. */
     data class Builder(val comboId: String? = null, val photos: List<String> = emptyList()) : ScreenKey

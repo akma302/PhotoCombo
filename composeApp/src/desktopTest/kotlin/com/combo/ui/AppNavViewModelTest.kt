@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performSemanticsAction
@@ -21,6 +22,7 @@ import org.junit.Assert.assertEquals
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHeightIsEqualTo
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -75,6 +77,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.combo.data.createAppDb
 import com.combo.domain.ComboRepositoryImpl
 import kotlinx.coroutines.runBlocking
@@ -292,6 +295,76 @@ class AppNavViewModelTest : UiTestBase() {
         File("build/ui-previews", "$name.png").apply {
             parentFile.mkdirs()
             writeBytes(ImageFixtures.pngBytes(image))
+        }
+    }
+
+    @Test
+    fun catalogUsesSharedViewersWithOnlyItsPhotosAndCombosInGalleryOrder() {
+        val db = createAppDb(tempDir.newFile("catalog-viewer.db"))
+        try {
+            val photos = listOf(
+                photoEntity("outside").copy(importedAt = 30L),
+                photoEntity("new").copy(importedAt = 20L),
+                photoEntity("old").copy(importedAt = 10L),
+            )
+            val comboRepo = ComboRepositoryImpl(db, db.combos())
+            val catalogs = CatalogRepository(db, IdGenerator { "trip" })
+            runBlocking {
+                for (photo in photos) db.photos().insert(photo)
+                comboRepo.saveCombo(
+                    comboEntity("c1", "Earlier combo").copy(updatedAt = 10L),
+                    listOf(comboItemEntity("i1", "c1", 0, photoId = "old")),
+                )
+                comboRepo.saveCombo(
+                    comboEntity("c2", "Later combo").copy(updatedAt = 20L),
+                    listOf(comboItemEntity("i2", "c2", 0, photoId = "new")),
+                )
+                comboRepo.saveCombo(
+                    comboEntity("outside-combo", "Outside combo").copy(updatedAt = 30L),
+                    listOf(comboItemEntity("i3", "outside-combo", 0, photoId = "outside")),
+                )
+                catalogs.create("Trips", setOf(
+                    CatalogItemRef.Photo("old"), CatalogItemRef.Photo("new"),
+                    CatalogItemRef.Combo("c1"), CatalogItemRef.Combo("c2"),
+                ))
+            }
+            runSkikoComposeUiTest(Size(1000f, 720f)) {
+                val bitmap = ImageFixtures.halvesBitmap(240, 160)
+                setAppNavContent(appKoin(
+                    FakePhotoRepository(photos), comboRepo, catalogs = catalogs, thumbnails = ThumbnailSource { bitmap },
+                ))
+                onNodeWithText("Catalogs").performMouseInput { click() }
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("catalog_card_trip").fetchSemanticsNodes().isNotEmpty() }
+                onNodeWithTag("catalog_card_trip").assertHeightIsEqualTo(102.dp)
+                capturePreview("catalogs-filmstrip", onNodeWithTag("catalogs_screen").captureToImage())
+                onNodeWithTag("catalog_card_trip").performMouseInput { click() }
+                onNodeWithTag("catalog_preview_photo:old").performMouseInput { click() }
+                onNodeWithText("2 / 2").assertIsDisplayed()
+                val photoViewer = onNodeWithTag("photo_viewer")
+                photoViewer.performTouchInput { swipeRight() }
+                onNodeWithText("1 / 2").assertIsDisplayed()
+                photoViewer.performKeyInput { pressKey(Key.DirectionLeft) }
+                onNodeWithText("1 / 2").assertIsDisplayed()
+                photoViewer.performKeyInput { pressKey(Key.DirectionRight) }
+                onNodeWithText("2 / 2").assertIsDisplayed()
+                pressEsc()
+
+                onNodeWithTag("catalog_preview_combo:c1").performMouseInput { click() }
+                waitUntil(timeoutMillis = 5_000) { onAllNodesWithText("Earlier combo").fetchSemanticsNodes().isNotEmpty() }
+                onNodeWithText("Earlier combo").assertIsDisplayed()
+                val comboViewer = onNodeWithTag("combo_viewer")
+                comboViewer.performKeyInput { pressKey(Key.DirectionLeft) }
+                onNodeWithText("Later combo").assertIsDisplayed()
+                comboViewer.performKeyInput { pressKey(Key.DirectionLeft) }
+                onNodeWithText("Later combo").assertIsDisplayed()
+                onNodeWithText("Outside combo").assertDoesNotExist()
+                comboViewer.performTouchInput { swipeLeft() }
+                onNodeWithText("Earlier combo").assertIsDisplayed()
+                pressEsc()
+                onNodeWithTag("catalog_contents").assertIsDisplayed()
+            }
+        } finally {
+            db.close()
         }
     }
 

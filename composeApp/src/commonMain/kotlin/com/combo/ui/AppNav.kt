@@ -26,6 +26,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.combo.di.EntryArgs
+import com.combo.di.ViewerArgs
 import com.combo.domain.CatalogItemRef
 import com.combo.feature.builder.ComboBuilderScreen
 import com.combo.feature.builder.ComboBuilderViewModel
@@ -126,11 +127,11 @@ fun AppNav(backDispatcher: BackDispatcher) {
                                 entry<ScreenKey.Catalogs> {
                                     CompositionLocalProvider(LocalViewModelStoreOwner provides rootOwner) {
                                         CatalogsScreen(
-                                            onOpen = { item ->
+                                            onOpen = { item, pageIds ->
                                                 backStack.add(
                                                     when (item) {
-                                                        is CatalogItemRef.Photo -> ScreenKey.Viewer(item.photoId)
-                                                        is CatalogItemRef.Combo -> ScreenKey.ComboViewer(item.comboId)
+                                                        is CatalogItemRef.Photo -> ScreenKey.Viewer(item.photoId, pageIds)
+                                                        is CatalogItemRef.Combo -> ScreenKey.ComboViewer(item.comboId, pageIds)
                                                     },
                                                 )
                                             },
@@ -142,6 +143,7 @@ fun AppNav(backDispatcher: BackDispatcher) {
                                         PhotoViewerScreen(
                                             photoId = key.photoId,
                                             onBack = { backStack.removeLastOrNull() },
+                                            vm = koinViewModel { parametersOf(ViewerArgs(key.pageIds)) },
                                         )
                                     }
                                 }
@@ -150,6 +152,7 @@ fun AppNav(backDispatcher: BackDispatcher) {
                                         ComboViewerScreen(
                                             comboId = key.comboId,
                                             onBack = { backStack.removeLastOrNull() },
+                                            vm = koinViewModel { parametersOf(ViewerArgs(key.pageIds)) },
                                         )
                                     }
                                 }

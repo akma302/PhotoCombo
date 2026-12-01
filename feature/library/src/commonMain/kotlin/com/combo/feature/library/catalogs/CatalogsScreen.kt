@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -75,7 +74,7 @@ private enum class CatalogDialog { New, Rename, Add, Delete }
 
 @Composable
 fun CatalogsScreen(
-    onOpen: (CatalogItemRef) -> Unit,
+    onOpen: (CatalogItemRef, List<String>) -> Unit,
     vm: CatalogsViewModel = koinViewModel(),
 ) {
     val library by vm.library.collectAsState()
@@ -133,7 +132,7 @@ fun CatalogsScreen(
                     }
                 }
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    if (maxWidth >= 600.dp) {
+                    if (maxWidth >= 600.dp || (catalog == null && maxWidth >= 320.dp)) {
                         Row(
                             Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(PcTheme.spacing.md),
@@ -223,65 +222,13 @@ fun CatalogsScreen(
 }
 
 @Composable
-private fun CatalogOverview(
-    library: CatalogLibrary,
-    onOpen: (String) -> Unit,
-    thumbnail: suspend (String) -> ImageBitmap?,
-) {
-    if (library.catalogs.isEmpty()) {
-        CatalogEmpty("No catalogs yet", "Create a catalog to organize your photos and combos.")
-        return
-    }
-    GalleryGrid(
-        items = library.catalogs,
-        key = Catalog::id,
-        referenceItemWidth = 184.dp,
-        modifier = Modifier.fillMaxSize().testTag("catalog_overview"),
-        contentPadding = PaddingValues(PcTheme.spacing.lg),
-        horizontalGap = PcTheme.spacing.md,
-        previewAspectRatio = { 1.9f },
-    ) { catalog, geometry ->
-        val covers = remember(catalog, library.byRef) { library.contents(catalog).take(2) }
-        PcSurface(
-            Modifier.fillMaxWidth().clip(PcTheme.shapes.small)
-                .clickable(role = Role.Button, onClickLabel = "Open catalog") { onOpen(catalog.id) }
-                .testTag("catalog_card_${catalog.id}"),
-            shape = PcTheme.shapes.small,
-            borderColor = PcTheme.colors.border,
-            borderWidth = PcTheme.strokes.border,
-        ) {
-            Column {
-                Row(
-                    Modifier.fillMaxWidth().height(geometry.previewHeight).background(PcTheme.colors.workspace),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (covers.isEmpty()) {
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            PcIcon(PcIcons.Folder, tint = PcTheme.colors.textSecondary)
-                        }
-                    }
-                    for (item in covers) {
-                        CatalogPreview(item, library, thumbnail, Modifier.weight(1f).fillMaxSize(), cropPhoto = true)
-                    }
-                }
-                Column(Modifier.padding(PcTheme.spacing.md), verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.xs)) {
-                    PcText(catalog.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    PcText(catalog.summary(), color = PcTheme.colors.textSecondary, style = PcTheme.typography.label)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun CatalogContents(
     library: CatalogLibrary,
     catalog: Catalog,
     filter: CatalogFilter,
     busy: Boolean,
     thumbnail: suspend (String) -> ImageBitmap?,
-    onOpen: (CatalogItemRef) -> Unit,
+    onOpen: (CatalogItemRef, List<String>) -> Unit,
     onAssign: (CatalogItemRef) -> Unit,
     onUnlink: (CatalogItemRef) -> Unit,
     onDelete: (CatalogMedia) -> Unit,
@@ -312,7 +259,13 @@ private fun CatalogContents(
             CatalogPreview(
                 item, library, thumbnail,
                 Modifier.fillMaxWidth().height(geometry.previewHeight).clip(PcTheme.shapes.small)
-                    .clickable(role = Role.Button, onClickLabel = "View $type") { onOpen(item.ref) }
+                    .clickable(role = Role.Button, onClickLabel = "View $type") {
+                        val pages = when (item) {
+                            is CatalogMedia.Photo -> contents.filterIsInstance<CatalogMedia.Photo>().map { it.photo.id }
+                            is CatalogMedia.Combo -> contents.filterIsInstance<CatalogMedia.Combo>().map { it.combo.combo.id }
+                        }
+                        onOpen(item.ref, pages)
+                    }
                     .semantics { contentDescription = accessibilityLabel }
                     .testTag("catalog_preview_${item.ref.stableKey()}"),
             )
@@ -359,17 +312,10 @@ internal fun CatalogPreview(
     modifier: Modifier,
     cropPhoto: Boolean = false,
 ) {
-    Box(modifier.background(PcTheme.colors.app), contentAlignment = Alignment.Center) {
-        when (item) {
-            is CatalogMedia.Photo -> {
-                val bitmap = catalogThumbnail(item.photo.id, thumbnail)
-                if (bitmap != null) {
-                    Image(bitmap, null, Modifier.fillMaxSize(), contentScale = if (cropPhoto) ContentScale.Crop else ContentScale.Fit)
-                } else {
-                    PcIcon(PcIcons.Photo, tint = PcTheme.colors.textSecondary)
-                }
-            }
-            is CatalogMedia.Combo -> {
+    when (item) {
+        is CatalogMedia.Photo -> CatalogPhotoPreview(item.photo.id, thumbnail, modifier, cropPhoto)
+        is CatalogMedia.Combo -> {
+            Box(modifier.background(PcTheme.colors.app), contentAlignment = Alignment.Center) {
                 val images = buildMap {
                     for (id in item.combo.items.map { it.photoId }.distinct()) {
                         val bitmap = key(id) { catalogThumbnail(id, thumbnail) }
@@ -378,6 +324,23 @@ internal fun CatalogPreview(
                 }
                 SavedComboPreview(item.combo, library.photos, images, Modifier.fillMaxSize())
             }
+        }
+    }
+}
+
+@Composable
+internal fun CatalogPhotoPreview(
+    photoId: String,
+    thumbnail: suspend (String) -> ImageBitmap?,
+    modifier: Modifier,
+    crop: Boolean,
+) {
+    Box(modifier.background(PcTheme.colors.app), contentAlignment = Alignment.Center) {
+        val bitmap = catalogThumbnail(photoId, thumbnail)
+        if (bitmap != null) {
+            Image(bitmap, null, Modifier.fillMaxSize(), contentScale = if (crop) ContentScale.Crop else ContentScale.Fit)
+        } else {
+            PcIcon(PcIcons.Photo, tint = PcTheme.colors.textSecondary)
         }
     }
 }
@@ -396,8 +359,8 @@ internal fun CatalogFilters(options: List<CatalogFilter>, selected: CatalogFilte
 }
 
 @Composable
-private fun CatalogEmpty(title: String, detail: String? = null) {
-    Column(Modifier.fillMaxWidth().padding(PcTheme.spacing.xl), verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.sm)) {
+internal fun CatalogEmpty(title: String, detail: String? = null, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(PcTheme.spacing.xl), verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.sm)) {
         PcText(title, style = PcTheme.typography.title)
         if (detail != null) PcText(detail, color = PcTheme.colors.textSecondary)
     }
@@ -453,7 +416,11 @@ internal fun CatalogItemRef.stableKey(): String = when (this) {
 
 internal fun CatalogMedia.typeLabel(): String = if (this is CatalogMedia.Photo) "Photo" else "Combo"
 
-private fun Catalog.summary(): String =
-    "${quantity(items.count { it is CatalogItemRef.Photo }, "photo")} · ${quantity(items.count { it is CatalogItemRef.Combo }, "combo")}"
+internal fun Catalog.summary(includeZeroCounts: Boolean = true): String = buildList {
+    val photos = items.count { it is CatalogItemRef.Photo }
+    val combos = items.size - photos
+    if (includeZeroCounts || photos > 0) add(quantity(photos, "photo"))
+    if (includeZeroCounts || combos > 0) add(quantity(combos, "combo"))
+}.joinToString(" · ")
 
 internal fun quantity(count: Int, singular: String): String = "$count $singular" + if (count == 1) "" else "s"
