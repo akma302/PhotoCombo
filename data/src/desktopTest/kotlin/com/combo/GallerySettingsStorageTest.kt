@@ -13,12 +13,12 @@ class GallerySettingsStorageTest {
     @get:Rule val folder = TemporaryFolder()
     private fun storage() = FileGallerySettingsStorage(DesktopAppDirs(folder.root.toOkioPath()), FileSystem.SYSTEM)
 
-    @Test fun missingFileUsesDefaultsAndBothValuesSurviveReplacement() {
+    @Test fun missingFileUsesDefaultsAndAllValuesSurviveReplacement() {
         assertEquals(GallerySettings(), storage().read())
-        storage().write(GallerySettings(50f, 200f))
-        assertEquals(GallerySettings(50f, 200f), storage().read())
-        storage().write(GallerySettings(123.5f, 75f))
-        assertEquals(GallerySettings(123.5f, 75f), storage().read())
+        storage().write(GallerySettings(50f, 200f, 150f))
+        assertEquals(GallerySettings(50f, 200f, 150f), storage().read())
+        storage().write(GallerySettings(123.5f, 75f, 80f))
+        assertEquals(GallerySettings(123.5f, 75f, 80f), storage().read())
         assertFalse(folder.root.resolve("gallery-settings.json.tmp").exists())
     }
 

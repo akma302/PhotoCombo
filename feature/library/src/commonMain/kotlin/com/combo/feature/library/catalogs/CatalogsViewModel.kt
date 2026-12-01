@@ -10,8 +10,11 @@ import com.combo.domain.CatalogItemRef
 import com.combo.domain.CatalogRepository
 import com.combo.domain.ComboRepository
 import com.combo.domain.DeleteResult
+import com.combo.domain.GalleryKind
+import com.combo.domain.GallerySettingsRepository
 import com.combo.domain.PhotoRepository
 import com.combo.domain.image.ThumbnailSource
+import com.combo.ui.common.GalleryScaleState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -57,7 +60,10 @@ class CatalogsViewModel(
     private val photoRepo: PhotoRepository,
     private val comboRepo: ComboRepository,
     private val thumbnails: ThumbnailSource,
+    settingsRepository: GallerySettingsRepository,
 ) : ViewModel() {
+    internal val galleryScale = GalleryScaleState(viewModelScope, settingsRepository, GalleryKind.Catalogs)
+
     internal val library = combine(catalogs.all(), photoRepo.all(), comboRepo.all()) { rows, photos, combos ->
         CatalogLibrary(rows, photos.associateBy { it.id }, photos.map(CatalogMedia::Photo) + combos.map(CatalogMedia::Combo))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

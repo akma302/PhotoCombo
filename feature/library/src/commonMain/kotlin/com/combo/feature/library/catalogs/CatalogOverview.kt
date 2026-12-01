@@ -44,6 +44,7 @@ import com.combo.ui.common.designsystem.theme.PcTheme
 @Composable
 internal fun CatalogOverview(
     library: CatalogLibrary,
+    sizeMultiplier: Float,
     onOpen: (String) -> Unit,
     thumbnail: suspend (String) -> ImageBitmap?,
     modifier: Modifier = Modifier,
@@ -70,6 +71,7 @@ internal fun CatalogOverview(
                 name = catalog.name,
                 detail = catalog.summary(includeZeroCounts = false).ifEmpty { "Empty" },
                 covers = covers,
+                sizeMultiplier = sizeMultiplier,
                 renderCover = { photoId, coverModifier -> CatalogPhotoPreview(photoId, thumbnail, coverModifier, crop = true) },
                 onClick = { onOpen(catalog.id) },
                 modifier = Modifier.testTag("catalog_card_${catalog.id}"),
@@ -83,6 +85,7 @@ private fun CatalogFilmstrip(
     name: String,
     detail: String,
     covers: List<String>,
+    sizeMultiplier: Float,
     renderCover: @Composable (String, Modifier) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -109,7 +112,7 @@ private fun CatalogFilmstrip(
             coversShown.isEmpty() -> 64.dp
             compact -> 84.dp
             else -> 102.dp
-        }
+        } * sizeMultiplier
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
             Column(
                 Modifier.width(infoWidth).padding(PcTheme.spacing.md),

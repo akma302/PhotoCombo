@@ -23,6 +23,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertHeightIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
@@ -330,15 +331,29 @@ class AppNavViewModelTest : UiTestBase() {
             }
             runSkikoComposeUiTest(Size(1000f, 720f)) {
                 val bitmap = ImageFixtures.halvesBitmap(240, 160)
+                val settings = FakeGallerySettingsRepository()
                 setAppNavContent(appKoin(
-                    FakePhotoRepository(photos), comboRepo, catalogs = catalogs, thumbnails = ThumbnailSource { bitmap },
+                    FakePhotoRepository(photos), comboRepo, settings = settings, catalogs = catalogs,
+                    thumbnails = ThumbnailSource { bitmap },
                 ))
                 onNodeWithText("Catalogs").performMouseInput { click() }
                 waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("catalog_card_trip").fetchSemanticsNodes().isNotEmpty() }
                 onNodeWithTag("catalog_card_trip").assertHeightIsEqualTo(102.dp)
                 capturePreview("catalogs-filmstrip", onNodeWithTag("catalogs_screen").captureToImage())
+                val slider = onNodeWithTag("gallery_size_slider")
+                slider.performSemanticsAction(SemanticsActions.SetProgress) { it(150f) }
+                onNodeWithTag("catalog_card_trip").assertHeightIsEqualTo(153.dp)
+                assertEquals(com.combo.data.GallerySettings(catalogsPercent = 150f), settings.settings)
                 onNodeWithTag("catalog_card_trip").performMouseInput { click() }
-                onNodeWithTag("catalog_preview_photo:old").performMouseInput { click() }
+                onNodeWithText("150%").assertIsDisplayed()
+                val catalogPhoto = onNodeWithTag("catalog_preview_photo:old")
+                val enlarged = catalogPhoto.getUnclippedBoundsInRoot()
+                onNodeWithTag("gallery_size_reset").performMouseInput { click() }
+                onNodeWithText("100%").assertIsDisplayed()
+                val normal = catalogPhoto.getUnclippedBoundsInRoot()
+                assertTrue(normal.right - normal.left < enlarged.right - enlarged.left)
+                assertEquals(com.combo.data.GallerySettings(), settings.settings)
+                catalogPhoto.performMouseInput { click() }
                 onNodeWithText("2 / 2").assertIsDisplayed()
                 val photoViewer = onNodeWithTag("photo_viewer")
                 photoViewer.performTouchInput { swipeRight() }

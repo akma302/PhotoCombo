@@ -45,6 +45,7 @@ import androidx.compose.ui.window.PopupProperties
 import com.combo.domain.Catalog
 import com.combo.domain.CatalogItemRef
 import com.combo.ui.common.GalleryGrid
+import com.combo.ui.common.GallerySizeControl
 import com.combo.ui.common.RegisterBackHandler
 import com.combo.ui.common.SavedComboPreview
 import com.combo.ui.common.designsystem.components.PcActionGroup
@@ -54,6 +55,7 @@ import com.combo.ui.common.designsystem.components.PcIconButton
 import com.combo.ui.common.designsystem.components.PcOption
 import com.combo.ui.common.designsystem.components.PcSegmentedControl
 import com.combo.ui.common.designsystem.icons.PcIcons
+import com.combo.ui.common.designsystem.primitives.PcDivider
 import com.combo.ui.common.designsystem.primitives.PcIcon
 import com.combo.ui.common.designsystem.primitives.PcSurface
 import com.combo.ui.common.designsystem.primitives.PcText
@@ -81,6 +83,8 @@ fun CatalogsScreen(
     val selectedId by vm.selectedId.collectAsState()
     val message by vm.message.collectAsState()
     val busy by vm.busy.collectAsState()
+    val galleryScale by vm.galleryScale.state.collectAsState()
+    val sizeMultiplier = galleryScale.percent / 100f
     val catalog = library?.catalogs?.find { it.id == selectedId }
     var filter by remember(selectedId) { mutableStateOf(CatalogFilter.All) }
     var dialog by remember { mutableStateOf<CatalogDialog?>(null) }
@@ -92,72 +96,76 @@ fun CatalogsScreen(
         vm.select(null)
     }
 
-    PcSurface(Modifier.fillMaxSize().testTag("catalogs_screen"), color = PcTheme.colors.workspace) {
+    PcSurface(Modifier.fillMaxSize().testTag("catalogs_screen"), color = PcTheme.colors.app) {
         Column(Modifier.fillMaxSize()) {
-            Column(
-                Modifier.fillMaxWidth().padding(PcTheme.spacing.lg),
-                verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.sm),
-            ) {
-                if (catalog != null) {
-                    PcButton("Catalogs", { vm.select(null) }, variant = PcButtonVariant.Ghost, icon = PcIcons.Back)
-                }
-                val heading: @Composable () -> Unit = {
-                    Column(verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.xs)) {
-                        PcText(catalog?.name ?: "Catalogs", style = PcTheme.typography.title)
-                        val detail = catalog?.summary() ?: library?.let { quantity(it.catalogs.size, "catalog") }
-                        if (detail != null) PcText(detail, color = PcTheme.colors.textSecondary)
+            PcSurface(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.fillMaxWidth().padding(PcTheme.spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.sm),
+                ) {
+                    if (catalog != null) {
+                        PcButton("Catalogs", { vm.select(null) }, variant = PcButtonVariant.Ghost, icon = PcIcons.Back)
                     }
-                }
-                val actions: @Composable () -> Unit = {
-                    PcActionGroup {
-                        if (catalog == null) {
-                            PcButton(
-                                "New catalog", { vm.dismissMessage(); dialog = CatalogDialog.New },
-                                variant = PcButtonVariant.Primary, icon = PcIcons.Add, enabled = library != null && !busy,
-                            )
-                        } else {
-                            PcButton(
-                                "Add items", { vm.dismissMessage(); dialog = CatalogDialog.Add },
-                                Modifier.focusRequester(addFocus), variant = PcButtonVariant.Primary,
-                                icon = PcIcons.Add, enabled = !busy,
-                            )
-                            CatalogMenu("Catalog actions", !busy) { close ->
-                                CatalogMenuAction("Rename catalog…", close) { vm.dismissMessage(); dialog = CatalogDialog.Rename }
-                                CatalogMenuAction("Delete catalog…", close, danger = true) {
-                                    vm.dismissMessage()
-                                    dialog = CatalogDialog.Delete
+                    val heading: @Composable () -> Unit = {
+                        Column(verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.xs)) {
+                            PcText(catalog?.name ?: "Catalogs", style = PcTheme.typography.title)
+                            val detail = catalog?.summary() ?: library?.let { quantity(it.catalogs.size, "catalog") }
+                            if (detail != null) PcText(detail, color = PcTheme.colors.textSecondary)
+                        }
+                    }
+                    val actions: @Composable () -> Unit = {
+                        PcActionGroup {
+                            if (catalog == null) {
+                                PcButton(
+                                    "New catalog", { vm.dismissMessage(); dialog = CatalogDialog.New },
+                                    variant = PcButtonVariant.Primary, icon = PcIcons.Add, enabled = library != null && !busy,
+                                )
+                            } else {
+                                PcButton(
+                                    "Add items", { vm.dismissMessage(); dialog = CatalogDialog.Add },
+                                    Modifier.focusRequester(addFocus), variant = PcButtonVariant.Primary,
+                                    icon = PcIcons.Add, enabled = !busy,
+                                )
+                                CatalogMenu("Catalog actions", !busy) { close ->
+                                    CatalogMenuAction("Rename catalog…", close) { vm.dismissMessage(); dialog = CatalogDialog.Rename }
+                                    CatalogMenuAction("Delete catalog…", close, danger = true) {
+                                        vm.dismissMessage()
+                                        dialog = CatalogDialog.Delete
+                                    }
                                 }
                             }
                         }
                     }
-                }
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    if (maxWidth >= 600.dp || (catalog == null && maxWidth >= 320.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(PcTheme.spacing.md),
-                        ) {
-                            Box(Modifier.weight(1f)) { heading() }
-                            actions()
-                        }
-                    } else {
-                        Column(verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.sm)) {
-                            heading()
-                            actions()
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        if (maxWidth >= 600.dp || (catalog == null && maxWidth >= 320.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(PcTheme.spacing.md),
+                            ) {
+                                Box(Modifier.weight(1f)) { heading() }
+                                actions()
+                            }
+                        } else {
+                            Column(verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.sm)) {
+                                heading()
+                                actions()
+                            }
                         }
                     }
-                }
-                if (catalog != null && catalog.items.isNotEmpty()) {
-                    CatalogFilters(CatalogFilter.entries, filter, { filter = it })
+                    if (catalog != null && catalog.items.isNotEmpty()) {
+                        CatalogFilters(CatalogFilter.entries, filter, { filter = it })
+                    }
+                    GallerySizeControl(galleryScale, vm.galleryScale::change, vm.galleryScale::commit, vm.galleryScale::reset)
                 }
             }
+            PcDivider()
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val content = library
                 when {
                     content == null -> CatalogEmpty("Loading catalogs…")
-                    catalog == null -> CatalogOverview(content, vm::select, vm::thumbnail)
+                    catalog == null -> CatalogOverview(content, sizeMultiplier, vm::select, vm::thumbnail)
                     else -> CatalogContents(
-                        content, catalog, filter, busy, vm::thumbnail, onOpen,
+                        content, catalog, filter, sizeMultiplier, busy, vm::thumbnail, onOpen,
                         onAssign = { vm.dismissMessage(); assignment = it },
                         onUnlink = { vm.unlink(catalog.id, it) },
                         onDelete = { vm.dismissMessage(); deleting = it },
@@ -226,6 +234,7 @@ private fun CatalogContents(
     library: CatalogLibrary,
     catalog: Catalog,
     filter: CatalogFilter,
+    sizeMultiplier: Float,
     busy: Boolean,
     thumbnail: suspend (String) -> ImageBitmap?,
     onOpen: (CatalogItemRef, List<String>) -> Unit,
@@ -246,7 +255,7 @@ private fun CatalogContents(
     GalleryGrid(
         items = indexed,
         key = { it.value.ref.stableKey() },
-        referenceItemWidth = 176.dp,
+        referenceItemWidth = 176.dp * sizeMultiplier,
         modifier = Modifier.fillMaxSize().testTag("catalog_contents"),
         contentPadding = PaddingValues(PcTheme.spacing.lg),
         horizontalGap = PcTheme.spacing.md,

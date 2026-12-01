@@ -10,7 +10,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okio.IOException
 
-enum class GalleryKind { Photos, Combos }
+enum class GalleryKind { Photos, Combos, Catalogs }
 
 interface GallerySettingsRepository {
     suspend fun load(): GallerySettings
@@ -43,6 +43,7 @@ class GallerySettingsRepositoryImpl(
         val next = when (kind) {
             GalleryKind.Photos -> settings.copy(photosPercent = normalizedGalleryPercent(percent))
             GalleryKind.Combos -> settings.copy(combosPercent = normalizedGalleryPercent(percent))
+            GalleryKind.Catalogs -> settings.copy(catalogsPercent = normalizedGalleryPercent(percent))
         }
         current = next
         try {

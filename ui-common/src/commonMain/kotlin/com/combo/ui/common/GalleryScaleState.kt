@@ -31,6 +31,7 @@ class GalleryScaleState(
                 percent = when (kind) {
                     GalleryKind.Photos -> settings.photosPercent
                     GalleryKind.Combos -> settings.combosPercent
+                    GalleryKind.Catalogs -> settings.catalogsPercent
                 },
                 loaded = true,
             )

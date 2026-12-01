@@ -26,7 +26,9 @@ val viewModelModule = module {
         LibraryViewModel(photoRepo = get(), picker = get(), settingsRepository = get(), thumbnailSource = get())
     }
 
-    viewModel { CatalogsViewModel(catalogs = get(), photoRepo = get(), comboRepo = get(), thumbnails = get()) }
+    viewModel {
+        CatalogsViewModel(catalogs = get(), photoRepo = get(), comboRepo = get(), thumbnails = get(), settingsRepository = get())
+    }
 
     viewModel {
         ComboListViewModel(
