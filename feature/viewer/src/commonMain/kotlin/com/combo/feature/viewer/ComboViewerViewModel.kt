@@ -19,6 +19,7 @@ class ComboViewerViewModel(
     comboRepo: ComboRepository,
     photoRepo: PhotoRepository,
     bitmapSource: BitmapSource,
+    pageIds: List<String>? = null,
 ) : ViewModel() {
     private val _combos = MutableStateFlow<List<ComboWithItems>?>(null)
     internal val combos = _combos.asStateFlow()
@@ -33,7 +34,7 @@ class ComboViewerViewModel(
     init {
         viewModelScope.launch {
             comboRepo.all().collect { list ->
-                _combos.value = list
+                _combos.value = list.inViewerOrder(pageIds) { it.combo.id }
                 requestedPage?.let(::ensureLoaded)
             }
         }

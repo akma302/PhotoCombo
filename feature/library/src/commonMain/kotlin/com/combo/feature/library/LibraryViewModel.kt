@@ -72,15 +72,16 @@ class LibraryViewModel(
         exitSelectionMode()
     }
 
-    internal fun deleteSelected() {
-        val ids = _selected.value
+    internal fun deleteSelected(ids: List<String> = _selected.value) {
         _selected.value = emptyList()
         viewModelScope.launch {
             for (id in ids) {
                 when (photoRepo.delete(id)) {
                     DeleteResult.BLOCKED_IF_USED_IN_COMBO ->
                         _messages.send("Photo is used in a combo and cannot be deleted")
-                    else -> {}
+                    DeleteResult.FILE_CLEANUP_PENDING ->
+                        _messages.send("Photo removed from the library. File cleanup will be retried.")
+                    DeleteResult.DELETED -> Unit
                 }
             }
         }

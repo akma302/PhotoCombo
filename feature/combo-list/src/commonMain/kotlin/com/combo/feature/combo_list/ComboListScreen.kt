@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.combo.data.ComboWithItems
+import com.combo.ui.common.ConfirmLibraryDeletion
 import com.combo.ui.common.designsystem.components.PcButton
 import com.combo.ui.common.designsystem.components.PcButtonVariant
 import com.combo.ui.common.designsystem.components.PcIconButton
@@ -43,10 +44,12 @@ fun ComboListScreen(
     onCreateCombo: () -> Unit,
     onOpenViewer: (String) -> Unit,
     vm: ComboListViewModel = koinViewModel(),
+    onAddToCatalogs: ((String) -> Unit)? = null,
 ) {
     val state by vm.state.collectAsState()
     val galleryScale by vm.galleryScale.state.collectAsState()
     val gridState = rememberLazyGridState()
+    var pendingDeletion by remember { mutableStateOf<ComboWithItems?>(null) }
     LaunchedEffect(vm, gridState) {
         snapshotFlow { gridState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String }.toSet() }
             .collect(vm::setVisibleCombos)
@@ -58,7 +61,7 @@ fun ComboListScreen(
         combos = state.combos,
         onOpenBuilder = onOpenBuilder,
         onCreateCombo = onCreateCombo,
-        onDelete = vm::delete,
+        onDelete = { id -> pendingDeletion = state.combos.find { it.combo.id == id } },
         onExport = vm::export,
         onOpenViewer = onOpenViewer,
         galleryScale = galleryScale,
@@ -68,8 +71,15 @@ fun ComboListScreen(
         exportingComboId = state.exportingComboId,
         exportMessage = state.exportMessage,
         gridState = gridState,
+        onAddToCatalogs = onAddToCatalogs,
     ) { combo, modifier ->
         SavedComboPreview(combo, state.photos, state.images, modifier)
+    }
+    pendingDeletion?.let { item ->
+        ConfirmLibraryDeletion("“${item.combo.name}” will be permanently deleted.", { pendingDeletion = null }) {
+            vm.delete(item.combo.id)
+            pendingDeletion = null
+        }
     }
 }
 
@@ -89,6 +99,7 @@ internal fun ComboListContent(
     exportingComboId: String? = null,
     exportMessage: String? = null,
     gridState: LazyGridState = rememberLazyGridState(),
+    onAddToCatalogs: ((String) -> Unit)? = null,
     preview: @Composable (ComboWithItems, Modifier) -> Unit,
 ) {
     val openEditor by rememberUpdatedState(onOpenBuilder)
@@ -171,7 +182,7 @@ internal fun ComboListContent(
                                 ) {
                                     preview(combo, Modifier.fillMaxSize())
                                 }
-                                ComboDetails(combo, onOpenBuilder, onDelete, onExport, exportingComboId)
+                                ComboDetails(combo, onOpenBuilder, onDelete, onExport, exportingComboId, onAddToCatalogs)
                             }
                         }
                     }
@@ -188,6 +199,7 @@ private fun ComboDetails(
     onDelete: (String) -> Unit,
     onExport: (String) -> Unit,
     exportingComboId: String?,
+    onAddToCatalogs: ((String) -> Unit)?,
 ) {
     // Подпись и инструменты могут занять две строки при крупном шрифте, оставаясь доступными.
     FlowRow(
@@ -200,11 +212,14 @@ private fun ComboDetails(
             color = PcTheme.colors.textSecondary, style = PcTheme.typography.label)
         PcSurface(shape = PcTheme.shapes.control, borderColor = PcTheme.colors.border,
             borderWidth = PcTheme.strokes.border) {
-            Row(Modifier.padding(1.dp)) {
+            FlowRow(Modifier.padding(1.dp)) {
                 PcIconButton(PcIcons.Edit, "Edit", { onOpenBuilder(combo.combo.id) },
                     Modifier.testTag("combo_edit_${combo.combo.id}"))
                 PcIconButton(PcIcons.Export, "Export PNG", { onExport(combo.combo.id) },
                     Modifier.testTag("combo_export_${combo.combo.id}"), enabled = exportingComboId == null)
+                if (onAddToCatalogs != null) {
+                    PcIconButton(PcIcons.Folder, "Add to catalogs", { onAddToCatalogs(combo.combo.id) })
+                }
                 PcIconButton(PcIcons.Delete, "Delete", { onDelete(combo.combo.id) },
                     Modifier.testTag("combo_delete_${combo.combo.id}"), enabled = exportingComboId != combo.combo.id)
             }

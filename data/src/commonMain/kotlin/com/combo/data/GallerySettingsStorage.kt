@@ -6,7 +6,11 @@ import okio.FileSystem
 import okio.Path
 
 /** Масштаб миниатюр хранится отдельно от базы фотографий и комбо. */
-data class GallerySettings(val photosPercent: Float = 100f, val combosPercent: Float = 100f)
+data class GallerySettings(
+    val photosPercent: Float = 100f,
+    val combosPercent: Float = 100f,
+    val catalogsPercent: Float = 100f,
+)
 
 fun normalizedGalleryPercent(value: Float): Float =
     if (value.isFinite()) value.coerceIn(50f, 200f) else 100f
@@ -29,7 +33,7 @@ class FileGallerySettingsStorage(
         fun percent(key: String): Float = normalizedGalleryPercent(
             (json?.get(key) as? JsonPrimitive)?.floatOrNull ?: 100f,
         )
-        return GallerySettings(percent("photosPercent"), percent("combosPercent"))
+        return GallerySettings(percent("photosPercent"), percent("combosPercent"), percent("catalogsPercent"))
     }
 
     override fun write(settings: GallerySettings) {
@@ -38,6 +42,7 @@ class FileGallerySettingsStorage(
         val json = buildJsonObject {
             put("photosPercent", normalizedGalleryPercent(settings.photosPercent))
             put("combosPercent", normalizedGalleryPercent(settings.combosPercent))
+            put("catalogsPercent", normalizedGalleryPercent(settings.catalogsPercent))
         }
         try {
             files.write(temporary) { writeUtf8(json.toString()) }

@@ -56,7 +56,7 @@ class LruBitmapSource(
         private set
 
     override suspend fun get(photoId: String, requiredPx: Int): ImageBitmap {
-        val photo = photoDao.get(photoId) ?: error("Unknown photo $photoId")
+        val photo = photoDao.get(photoId) ?: error("Photo is missing from the library.")
         val sample = sampleSizeFor(photo.width, photo.height, requiredPx.coerceAtLeast(1))
         val key = "$photoId:$sample"
 
@@ -65,7 +65,7 @@ class LruBitmapSource(
             inFlight[key] ?: scope.async(start = CoroutineStart.LAZY) {
                 try {
                     val file = storage.photoPath(photo.fileName)
-                    val image = codec.decode(file, sample) ?: error("Cannot decode ${file.name}")
+                    val image = codec.decode(file, sample) ?: error("Could not read a photo from the library.")
                     lock.withLock { putLocked(key, image) }
                     image
                 } finally {

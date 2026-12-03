@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.runtime.Composable
@@ -99,9 +99,9 @@ internal fun PickPhotosDialog(
             horizontalArrangement = Arrangement.spacedBy(PcTheme.spacing.sm),
             verticalArrangement = Arrangement.spacedBy(PcTheme.spacing.sm),
         ) {
-            items(candidates, key = { it.id }) { photo ->
+            itemsIndexed(candidates, key = { _, photo -> photo.id }) { index, photo ->
                 val selected = photo.id in picked
-                PickPhotoCell(photo, thumbnails[photo.id], selected, multi) {
+                PickPhotoCell(photo.id, index, thumbnails[photo.id], selected, multi) {
                     when {
                         !multi -> onConfirm(listOf(photo))
                         selected -> picked = picked - photo.id
@@ -116,7 +116,8 @@ internal fun PickPhotosDialog(
 /** Миниатюра целиком доступна с клавиатуры; отметка не создаёт второго действия. */
 @Composable
 private fun PickPhotoCell(
-    photo: PhotoEntity,
+    photoId: String,
+    index: Int,
     thumbnail: ImageBitmap?,
     selected: Boolean,
     multi: Boolean,
@@ -132,8 +133,8 @@ private fun PickPhotoCell(
         Modifier.fillMaxWidth().height(90.dp)
             .pcControlSurface(source, PcTheme.colors.workspace)
             .then(gesture)
-            .semantics { contentDescription = photo.originalName ?: photo.fileName }
-            .testTag(addPhotoCellTag(photo.id)),
+            .semantics { contentDescription = "Photo ${index + 1}" }
+            .testTag(addPhotoCellTag(photoId)),
     ) {
         ThumbImage(thumbnail, Modifier.matchParentSize())
         if (selected) {

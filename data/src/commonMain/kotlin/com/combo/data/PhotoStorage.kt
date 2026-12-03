@@ -35,6 +35,12 @@ class PhotoStorage(private val dirs: AppDirs, private val files: FileSystem) {
         deleteQuietly(thumbPath(photoId))
     }
 
+    /** Missing files are already cleaned up. Other failures leave the deletion queued. */
+    fun removeOriginalFiles(fileName: String, photoId: String) {
+        files.delete(photoPath(fileName), mustExist = false)
+        files.delete(thumbPath(photoId), mustExist = false)
+    }
+
     private fun deleteQuietly(path: Path) {
         try {
             files.delete(path)

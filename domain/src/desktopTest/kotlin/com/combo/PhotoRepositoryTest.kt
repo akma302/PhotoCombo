@@ -31,7 +31,6 @@ class PhotoRepositoryTest {
     private lateinit var root: java.io.File
     private lateinit var storage: PhotoStorage
     private lateinit var dao: FakePhotoDao
-    private lateinit var comboDao: FakeComboDao
     private lateinit var repo: PhotoRepositoryImpl
     private val files = FileSystem.SYSTEM
 
@@ -40,11 +39,9 @@ class PhotoRepositoryTest {
         root = Files.createTempDirectory("photocombo-repo-test").toFile()
         storage = PhotoStorage(DesktopAppDirs(root.toOkioPath()), files)
         dao = FakePhotoDao()
-        comboDao = FakeComboDao()
         val logger = FakeLogger()
         repo = PhotoRepositoryImpl(
             photoDao = dao,
-            comboDao = comboDao,
             storage = storage,
             importer = PhotoImporter(
                 photoDao = dao,
@@ -84,7 +81,7 @@ class PhotoRepositoryTest {
         val photo = photo("p1")
         dao.rows["p1"] = photo
         createFiles(photo)
-        comboDao.usedPhotoIds = setOf("p1")
+        dao.usedPhotoIds = setOf("p1")
 
         assertEquals(DeleteResult.BLOCKED_IF_USED_IN_COMBO, repo.delete("p1"))
 
@@ -95,6 +92,27 @@ class PhotoRepositoryTest {
     @Test
     fun `deleting an unknown photo reports deleted`() = runBlocking {
         assertEquals(DeleteResult.DELETED, repo.delete("ghost"))
+    }
+
+    @Test
+    fun `file cleanup can be retried after a failure`() = runBlocking {
+        val photo = photo("p1")
+        dao.rows[photo.id] = photo
+        val blocked = storage.photoPath(photo.fileName)
+        val child = blocked / "child"
+        files.createDirectory(blocked)
+        files.write(child) { writeUtf8("prevents deleting the directory") }
+        files.write(storage.thumbPath(photo.id)) { writeUtf8("thumb") }
+
+        assertEquals(DeleteResult.FILE_CLEANUP_PENDING, repo.delete(photo.id))
+        assertNull(dao.rows[photo.id])
+        assertTrue(photo.id in dao.pending)
+
+        files.delete(child)
+        repo.retryPendingDeletions()
+        assertFalse(files.exists(blocked))
+        assertFalse(files.exists(storage.thumbPath(photo.id)))
+        assertTrue(dao.pending.isEmpty())
     }
 
     @Test

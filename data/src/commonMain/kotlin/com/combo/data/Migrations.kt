@@ -69,5 +69,38 @@ private val MIGRATION_1_2: Migration = object : Migration(1, 2) {
     }
 }
 
+private val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+    override fun migrate(connection: SQLiteConnection) {
+        connection.execSQL("CREATE TABLE `catalogs` (`id` TEXT NOT NULL PRIMARY KEY, `name` TEXT NOT NULL)")
+        connection.execSQL(
+            """
+            CREATE TABLE `catalog_photos` (
+                `catalogId` TEXT NOT NULL,
+                `photoId` TEXT NOT NULL,
+                PRIMARY KEY(`catalogId`, `photoId`),
+                FOREIGN KEY(`catalogId`) REFERENCES `catalogs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`photoId`) REFERENCES `photos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        connection.execSQL(
+            """
+            CREATE TABLE `catalog_combos` (
+                `catalogId` TEXT NOT NULL,
+                `comboId` TEXT NOT NULL,
+                PRIMARY KEY(`catalogId`, `comboId`),
+                FOREIGN KEY(`catalogId`) REFERENCES `catalogs`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                FOREIGN KEY(`comboId`) REFERENCES `combos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
+            )
+            """.trimIndent()
+        )
+        connection.execSQL("CREATE INDEX `index_catalog_photos_photoId` ON `catalog_photos` (`photoId`)")
+        connection.execSQL("CREATE INDEX `index_catalog_combos_comboId` ON `catalog_combos` (`comboId`)")
+        connection.execSQL(
+            "CREATE TABLE `pending_photo_deletions` (`photoId` TEXT NOT NULL PRIMARY KEY, `fileName` TEXT NOT NULL)"
+        )
+    }
+}
+
 /** Все миграции по порядку; подключаются в `createAppDb` и в тестах. */
-internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2)
+internal val ALL_MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)

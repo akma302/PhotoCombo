@@ -19,7 +19,7 @@ fun ComboViewerScreen(
         initialId = comboId,
         pages = combos.orEmpty(),
         pageId = { it.combo.id },
-        title = { it.combo.name },
+        title = { combo, _ -> combo.combo.name },
         tag = "combo_viewer",
         onBack = onBack,
         onPageChanged = vm::ensureLoaded,

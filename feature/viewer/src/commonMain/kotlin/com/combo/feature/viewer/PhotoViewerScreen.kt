@@ -28,7 +28,7 @@ internal fun PhotoViewerContent(
         initialId = photoId,
         pages = state.photos,
         pageId = { it.id },
-        title = { it.originalName.orEmpty() },
+        title = { _, index -> "${index + 1} / ${state.photos.size}" },
         tag = "photo_viewer",
         onBack = onBack,
         onPageChanged = ensureLoaded,

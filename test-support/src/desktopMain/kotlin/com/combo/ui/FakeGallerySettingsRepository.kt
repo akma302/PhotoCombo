@@ -13,6 +13,7 @@ class FakeGallerySettingsRepository : GallerySettingsRepository {
         settings = when (kind) {
             GalleryKind.Photos -> settings.copy(photosPercent = percent)
             GalleryKind.Combos -> settings.copy(combosPercent = percent)
+            GalleryKind.Catalogs -> settings.copy(catalogsPercent = percent)
         }
         writes++
         return !failWrites
