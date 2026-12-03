@@ -17,8 +17,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -28,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.combo.data.PhotoEntity
 import com.combo.ui.common.CollectMessages
+import com.combo.ui.common.ConfirmLibraryDeletion
 import com.combo.ui.common.PhotoGrid
 import com.combo.ui.common.RegisterBackHandler
 import com.combo.ui.common.ReportVisiblePhotos
@@ -60,6 +63,7 @@ fun LibraryScreen(
     onOpenViewer: (String) -> Unit,
     onCreateCombo: (List<String>) -> Unit,
     vm: LibraryViewModel = koinViewModel(),
+    onAddToCatalogs: ((List<String>, onAssigned: () -> Unit) -> Unit)? = null,
 ) {
     val galleryScale by vm.galleryScale.state.collectAsState()
     val photos by vm.photos.collectAsState()
@@ -70,6 +74,7 @@ fun LibraryScreen(
     ReportVisiblePhotos(gridState, vm.thumbnails::setVisiblePhotos)
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    var pendingDeletion by remember { mutableStateOf(emptyList<String>()) }
     CollectMessages(vm.messages, snackbar)
     RegisterBackHandler(enabled = selectionMode) { vm.exitSelectionMode() }
 
@@ -93,14 +98,26 @@ fun LibraryScreen(
         onEnterSelection = vm::enterSelectionMode,
         onExitSelection = vm::exitSelectionMode,
         onToggle = vm::toggle,
-        onDelete = vm::deleteSelected,
+        onDelete = { pendingDeletion = selected },
         onCreateCombo = { scope.launch { onCreateCombo(vm.photosForNewCombo()) } },
         onImport = vm::import,
         gridState = gridState,
         thumbnail = { photo, modifier -> ThumbImage(thumbnails[photo.id], modifier) },
         message = message?.visuals?.message,
         onDismissMessage = { message?.dismiss() },
+        onAddToCatalogs = onAddToCatalogs?.let { add -> { add(selected, vm::exitSelectionMode) } },
     )
+    if (pendingDeletion.isNotEmpty()) {
+        val description = if (pendingDeletion.size == 1) {
+            "The selected photo will be permanently deleted if it is unused by combos."
+        } else {
+            "Selected photos that are unused by combos will be permanently deleted."
+        }
+        ConfirmLibraryDeletion(description, { pendingDeletion = emptyList() }, multiple = pendingDeletion.size > 1) {
+            vm.deleteSelected(pendingDeletion)
+            pendingDeletion = emptyList()
+        }
+    }
 }
 
 /** Library layout with a thumbnail slot for the screen and visual tests. */
@@ -124,6 +141,7 @@ internal fun LibraryScreenContent(
     message: String? = null,
     onDismissMessage: () -> Unit = {},
     gridState: LazyGridState = rememberLazyGridState(),
+    onAddToCatalogs: (() -> Unit)? = null,
     thumbnail: @Composable (PhotoEntity, Modifier) -> Unit,
 ) {
     PcSurface(modifier.fillMaxSize().testTag("library_screen"), color = PcTheme.colors.app) {
@@ -141,6 +159,9 @@ internal fun LibraryScreenContent(
                         if (selectionMode) {
                             if (selected.isNotEmpty()) {
                                 PcIconButton(PcIcons.Delete, "Delete selected", onDelete, Modifier.testTag(LIB_DELETE_TAG))
+                                if (onAddToCatalogs != null) {
+                                    PcButton("Add to catalogs…", onAddToCatalogs, icon = PcIcons.Folder)
+                                }
                                 PcButton("Create combo", onCreateCombo, Modifier.testTag(LIB_CREATE_COMBO_TAG), variant = PcButtonVariant.Primary)
                             }
                         } else {

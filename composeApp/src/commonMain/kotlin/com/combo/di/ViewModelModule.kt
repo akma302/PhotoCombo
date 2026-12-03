@@ -5,6 +5,7 @@ import com.combo.domain.ComboPngExporter
 import com.combo.feature.builder.ComboBuilderViewModel
 import com.combo.feature.combo_list.ComboListViewModel
 import com.combo.feature.library.LibraryViewModel
+import com.combo.feature.library.catalogs.CatalogsViewModel
 import com.combo.feature.viewer.ComboViewerViewModel
 import com.combo.feature.viewer.PhotoViewerViewModel
 import org.koin.core.module.dsl.viewModel
@@ -19,13 +20,14 @@ import org.koin.dsl.module
  * и передаётся параметром фабрики в обёртке [EntryArgs]: параметр типа `SavedStateHandle`
  * Koin трактует особо — не читает его из `parametersOf`, а создаёт из `CreationExtras`,
  * которых на desktop нет.
- *
- * У [PhotoViewerViewModel] аргументов перехода нет (photoId — параметр экрана), поэтому
- * handle создаётся пустым прямо здесь, чтобы не плодить особый случай у вызова.
  */
 val viewModelModule = module {
     viewModel {
         LibraryViewModel(photoRepo = get(), picker = get(), settingsRepository = get(), thumbnailSource = get())
+    }
+
+    viewModel {
+        CatalogsViewModel(catalogs = get(), photoRepo = get(), comboRepo = get(), thumbnails = get(), settingsRepository = get())
     }
 
     viewModel {
@@ -38,9 +40,17 @@ val viewModelModule = module {
         )
     }
 
-    viewModel { PhotoViewerViewModel(SavedStateHandle(), photoRepo = get(), bitmapSource = get()) }
+    viewModel { args ->
+        PhotoViewerViewModel(
+            SavedStateHandle(), photoRepo = get(), bitmapSource = get(), pageIds = args.getOrNull<ViewerArgs>()?.pageIds,
+        )
+    }
 
-    viewModel { ComboViewerViewModel(comboRepo = get(), photoRepo = get(), bitmapSource = get()) }
+    viewModel { args ->
+        ComboViewerViewModel(
+            comboRepo = get(), photoRepo = get(), bitmapSource = get(), pageIds = args.getOrNull<ViewerArgs>()?.pageIds,
+        )
+    }
 
     viewModel { (args: EntryArgs) ->
         ComboBuilderViewModel(
@@ -65,3 +75,6 @@ val viewModelModule = module {
  * конструктора как обычный параметр фабрики.
  */
 class EntryArgs(val handle: SavedStateHandle)
+
+/** Null uses the viewer repository's full list. */
+internal class ViewerArgs(val pageIds: List<String>?)

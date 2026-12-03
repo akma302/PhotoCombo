@@ -83,7 +83,7 @@ class LibraryOpensTappedPhotoTest : UiTestBase() {
         assertEquals("p3", openedPhotoId.value)
 
         // Список размонтирован: просмотр открыт ровно на третьем фото, а не на первом.
-        onNodeWithText("third.jpg").assertIsDisplayed()
-        onNodeWithText("first.jpg").assertDoesNotExist()
+        onNodeWithText("3 / 3").assertIsDisplayed()
+        onNodeWithText("third.jpg").assertDoesNotExist()
     }
 }

@@ -241,6 +241,8 @@ class LibraryMultiselectTest : UiTestBase() {
         // performSemanticsAction, а не performClick: у IconButton в топбаре под тестом tag
         // живёт узел, координаты которого зависят от раскладки панели действий.
         onNodeWithTag(LIB_DELETE_TAG).performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf("p1", "p2"), vm.selected.value)
+        onNodeWithText("Delete originals").performClick()
         waitForIdle()
         assertTrue(
             "deleteSelected должен был сбросить выбор сразу: ${vm.selected.value}",

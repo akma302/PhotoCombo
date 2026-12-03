@@ -25,6 +25,7 @@ class PhotoViewerViewModel(
     savedStateHandle: SavedStateHandle,
     private val photoRepo: PhotoRepository,
     private val bitmapSource: BitmapSource,
+    pageIds: List<String>? = null,
 ) : ViewModel() {
 
     internal data class State(
@@ -43,7 +44,8 @@ class PhotoViewerViewModel(
     init {
         viewModelScope.launch {
             photoRepo.all().collect { list ->
-                _state.update { it.copy(photos = list) }
+                val pages = list.inViewerOrder(pageIds, PhotoEntity::id)
+                _state.update { it.copy(photos = pages) }
                 requestedPage?.let(::ensureLoaded)
             }
         }

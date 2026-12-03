@@ -8,6 +8,7 @@ import com.combo.data.GallerySettingsStorage
 import com.combo.domain.GallerySettingsRepository
 import com.combo.domain.GallerySettingsRepositoryImpl
 import com.combo.domain.ComboRepository
+import com.combo.domain.CatalogRepository
 import com.combo.domain.ComboRepositoryImpl
 import com.combo.domain.ComboPngExporter
 import com.combo.domain.PhotoImporter
@@ -49,13 +50,13 @@ val appModule = module {
     single<PhotoRepository> {
         PhotoRepositoryImpl(
             photoDao = get(),
-            comboDao = get(),
             storage = get(),
             importer = get(),
             ioDispatcher = get(),
         )
     }
 
+    single { CatalogRepository(db = get(), ids = get()) }
     single<ComboRepository> { ComboRepositoryImpl(db = get(), comboDao = get()) }
     single { ComboPngExporter(combos = get(), photos = get(), bitmaps = get(), output = get(), ioDispatcher = get()) }
 }

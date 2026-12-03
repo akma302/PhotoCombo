@@ -4,8 +4,11 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
 import com.combo.core.background.BackgroundSpec
 import com.combo.data.AppDb
+import com.combo.data.ALL_MIGRATIONS
+import com.combo.data.CatalogEntity
 import com.combo.data.createAppDb
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -125,14 +128,36 @@ class MigrationTest {
     }
 
     @Test
+    fun `a version two library opens with an empty catalog list and can link existing originals`() = runBlocking {
+        createV1Database()
+        BundledSQLiteDriver().open(file.absolutePath).use { connection ->
+            ALL_MIGRATIONS.first().migrate(connection)
+            connection.execSQL("PRAGMA user_version = 2")
+        }
+
+        val database = open()
+        val catalogs = database.catalogs()
+        assertEquals(emptyList<Any>(), catalogs.all().first())
+        assertEquals(listOf("i1", "i3"), database.combos().get("c1")!!.items.map { it.id }.sorted())
+        assertNotNull(database.photos().get("p1"))
+
+        catalogs.insert(CatalogEntity("a", "Trip"))
+        catalogs.linkPhoto("a", "p1")
+        catalogs.linkCombo("a", "c1")
+        val linked = catalogs.all().first().single()
+        assertEquals(listOf("p1"), linked.photoIds)
+        assertEquals(listOf("c1"), linked.comboIds)
+    }
+
+    @Test
     fun `the old contents table is gone and photo usage follows the items`() = runBlocking {
         createV1Database()
 
         val database = open()
 
-        assertEquals(true, database.combos().isPhotoUsed("p1"))
+        assertEquals(true, database.photos().isUsedInCombo("p1"))
         database.combos().delete("c1")
-        assertEquals(false, database.combos().isPhotoUsed("p1"))
+        assertEquals(false, database.photos().isUsedInCombo("p1"))
         assertNull(database.combos().get("c1"))
     }
 

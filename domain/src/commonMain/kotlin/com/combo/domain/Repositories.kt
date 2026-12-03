@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.Flow
 
 data class ImportResult(val added: Int, val duplicates: Int, val failed: Int)
 
-enum class DeleteResult { DELETED, BLOCKED_IF_USED_IN_COMBO }
+enum class DeleteResult { DELETED, BLOCKED_IF_USED_IN_COMBO, FILE_CLEANUP_PENDING }
 
 interface PhotoRepository {
     /** Дедуп по SHA-256, avgColor один раз при импорте, превью-миниатюра на диске. */
@@ -22,6 +22,8 @@ interface PhotoRepository {
 
     /** Удаление фото, используемого в комбо — BLOCKED_IF_USED_IN_COMBO. */
     suspend fun delete(id: String): DeleteResult
+
+    suspend fun retryPendingDeletions()
 }
 
 interface ComboRepository {

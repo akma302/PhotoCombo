@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.combo.core.model.FramingMode
 import com.combo.feature.builder.draft.FitPreset
@@ -52,16 +51,9 @@ internal fun BuilderInspector(
             return@Column
         }
         val enabled = !state.saving
-        val photo = state.photos[item.photoId]
         val autoFit = item.framingMode == FramingMode.FIT
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                PcText("Frame ${state.items.indexOf(item) + 1}", style = PcTheme.typography.title)
-                if (wide) PcText(
-                    photo?.originalName ?: "Photo", style = PcTheme.typography.caption,
-                    color = PcTheme.colors.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
+            PcText("Frame ${state.items.indexOf(item) + 1}", Modifier.weight(1f), style = PcTheme.typography.title)
             BuilderIconButton(PcIcons.Close, "Deselect frame", { onEvent(BuilderEvent.CanvasTapped) }, enabled = enabled)
         }
         if (photoSize?.frameId == item.id && photoSize.photoId == item.photoId) PhotoSizeInfo(photoSize)

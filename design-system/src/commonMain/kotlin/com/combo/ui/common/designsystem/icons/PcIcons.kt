@@ -11,6 +11,21 @@ import androidx.compose.ui.unit.dp
 
 /** Собственные контурные пиктограммы; цвет и экранный размер задаёт потребитель. */
 object PcIcons {
+    val Folder: ImageVector by lazy {
+        icon("Folder") {
+            moveTo(3f, 7f); lineTo(3f, 18f); curveTo(3f, 19.2f, 3.8f, 20f, 5f, 20f)
+            lineTo(19f, 20f); curveTo(20.2f, 20f, 21f, 19.2f, 21f, 18f); lineTo(21f, 9f)
+            curveTo(21f, 7.8f, 20.2f, 7f, 19f, 7f); lineTo(12f, 7f); lineTo(10f, 5f)
+            lineTo(5f, 5f); curveTo(3.8f, 5f, 3f, 5.8f, 3f, 7f); close()
+        }
+    }
+
+    val More: ImageVector by lazy {
+        icon("More") {
+            circle(5f, 12f, 0.8f); circle(12f, 12f, 0.8f); circle(19f, 12f, 0.8f)
+        }
+    }
+
     val Edit: ImageVector by lazy {
         icon("Edit") {
             moveTo(4f, 16f); lineTo(15f, 5f); lineTo(19f, 9f); lineTo(8f, 20f)
