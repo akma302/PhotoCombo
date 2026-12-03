@@ -23,6 +23,64 @@ import org.junit.Test
 @OptIn(ExperimentalTestApi::class)
 class PcIconButtonTest {
     @Test
+    fun movingThroughTheTooltipAndAwayClearsHoverWithoutClicking() = runSkikoComposeUiTest(Size(400f, 220f)) {
+        setContent {
+            PcTheme(motion = PcMotion(tooltipDelayMillis = 20)) {
+                Row(Modifier.padding(56.dp)) {
+                    PcIconButton(PcIcons.Folder, "Add to catalogs", {}, Modifier.testTag("add"))
+                    PcIconButton(PcIcons.Delete, "Delete", {}, Modifier.testTag("delete"))
+                }
+            }
+        }
+        onNodeWithTag("add").performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(100)
+        val tooltip = onNodeWithText("Add to catalogs")
+        tooltip.assertIsDisplayed()
+        tooltip.performMouseInput { moveTo(center) }
+        tooltip.assertDoesNotExist()
+
+        val delete = onNodeWithTag("delete")
+        delete.performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(100)
+        onNodeWithText("Delete").assertIsDisplayed()
+        delete.performMouseInput { moveTo(topLeft + Offset(70f, 70f)) }
+        onNodeWithText("Delete").assertDoesNotExist()
+        tooltip.assertDoesNotExist()
+    }
+
+    @Test
+    fun hoveringAnotherButtonReplacesTheKeyboardTooltipWithoutClicking() = runSkikoComposeUiTest(Size(400f, 220f)) {
+        setContent {
+            PcTheme(motion = PcMotion(tooltipDelayMillis = 20)) {
+                Row(Modifier.padding(56.dp)) {
+                    PcIconButton(PcIcons.Folder, "Add to catalogs", {}, Modifier.testTag("add"))
+                    PcIconButton(PcIcons.Delete, "Delete", {}, Modifier.testTag("delete"))
+                }
+            }
+        }
+        val add = onNodeWithTag("add").requestFocus().assertIsFocused()
+        mainClock.advanceTimeBy(100)
+        onNodeWithText("Add to catalogs").assertIsDisplayed()
+
+        val delete = onNodeWithTag("delete")
+        delete.performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(100)
+        onNodeWithText("Delete").assertIsDisplayed()
+        onNodeWithText("Add to catalogs").assertDoesNotExist()
+
+        delete.performMouseInput { moveTo(topLeft + Offset(70f, 70f)) }
+        onNodeWithText("Delete").assertDoesNotExist()
+        onNodeWithText("Add to catalogs").assertDoesNotExist()
+
+        add.performMouseInput { moveTo(center) }
+        mainClock.advanceTimeBy(100)
+        onNodeWithText("Add to catalogs").assertIsDisplayed()
+        add.performMouseInput { moveTo(topLeft + Offset(70f, 70f)) }
+        add.assertIsFocused()
+        onNodeWithText("Add to catalogs").assertDoesNotExist()
+    }
+
+    @Test
     fun accessibleNameBelongsToOneButtonAndMouseAndKeysActivateOnce() = runSkikoComposeUiTest(Size(300f, 200f)) {
         var clicks = 0
         setContent {
